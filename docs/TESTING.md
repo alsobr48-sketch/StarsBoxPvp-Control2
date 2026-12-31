@@ -24,7 +24,8 @@ python3 scripts/security_scan.py
 | `test_connectivity_monitor.py` | تصنيف DNS/Refused/Timeout/Config، زمن الاستجابة، إخفاء الهوية في `repr`، حدود السجل، كبت التنبيهات، تعطيل المجدول، تشغيل يدوي ناجح |
 | `test_diagnostics.py` | تصنيف Java/Plugin/Config/Connection/Memory/Permissions/Geyser، تمييز ERROR/WARN/INFO، دمج التكرارات، إخفاء الأسرار من التقارير |
 | `test_sftp_client.py` | Path Traversal بأشكالها، الجذور غير المسموحة، حدود الحجم والقوائم، إعادة محاولة محدودة بلا تسريب، بصمة المضيف وتطبيع RSA SHA2، رفض الكاتب الدائم |
-| `test_sftp_paramiko_local_server.py` | بروتوكول SFTP حقيقي عبر Paramiko على loopback: قراءة وقوائم وstat، رفض بصمة خاطئة ورفض كلمة مرور خاطئة |
+| `test_sftp_paramiko_local_server.py` | بروتوكول SFTP حقيقي عبر Paramiko على loopback: قراءة وقوائم وstat بمفتاحي RSA وECDSA مثبتين، رفض بصمة خاطئة ورفض كلمة مرور خاطئة |
+| `test_dependency_versions.py` | حواجز إصدارات: PyYAML لا يقل عن 6.0.5 وParamiko لا يقل عن 5.1.0، وتثبيتات `requirements-dev.txt` (المباشرة والانتقالية) لا تنحرف بصمت |
 | `test_rcon_client.py` | مصادقة ناجحة/خاطئة وعدم التسريب، الأوامر الأربعة رحلة كاملة، رفض أوامر خطيرة/مجهولة/مع وسائط قبل الشبكة مع إثبات عدم وصولها للمحاكي |
 | `test_backup_manager.py` | هاشات وإنشاء وتحقق واكتشاف تلف ورفض استعادة فاسدة، اسم فريد بلا استبدال، تأكيد الاستعادة ووجهة فارغة، رفض مسارات مانيفست خبيثة، تنظيف نسخة فاشلة |
 | `test_plugin_manager.py` | جرد سليم، تكرار نشط/معطّل، تبعية مفقودة ودورة، jar فاسد، عدم تطابق إصدار/هاش، إضافة متوقعة غائبة، توافق Java/API، خطة استبدال Dry Run |

@@ -2,8 +2,8 @@
 in-process Paramiko SSH/SFTP server rooted in a temp directory.
 
 This validates the actual wire protocol and the pinned host-key
-policy. It binds only to 127.0.0.1 and uses an ephemeral RSA host key
-generated for the test run (never committed, never reused).
+policy. It binds only to 127.0.0.1 and uses ephemeral RSA/ECDSA host
+keys generated for the test run (never committed, never reused).
 """
 
 import logging
@@ -21,6 +21,12 @@ try:
     import paramiko
 except ImportError:  # pragma: no cover
     paramiko = None  # type: ignore[assignment]
+
+# Bases tolerate a missing paramiko so the module imports cleanly and
+# the test class below is skipped instead of crashing at import time.
+_SFTPHandleBase = paramiko.SFTPHandle if paramiko is not None else object  # type: ignore[attr-defined]
+_SFTPServerInterfaceBase = paramiko.SFTPServerInterface if paramiko is not None else object  # type: ignore[attr-defined]
+_ServerInterfaceBase = paramiko.ServerInterface if paramiko is not None else object  # type: ignore[attr-defined]
 
 TEST_USER = "sftp-test-user"
 TEST_PASSWORD = "local-sftp-mock-password"
@@ -40,7 +46,7 @@ def _map_to_root(root: Path, raw_path: str) -> Path | None:
     return candidate
 
 
-class _FileHandle(paramiko.SFTPHandle):
+class _FileHandle(_SFTPHandleBase):  # type: ignore[misc,valid-type]
     def __init__(self, path: Path, flags: int):
         super().__init__(flags)
         writable = bool(flags & (os.O_WRONLY | os.O_RDWR))
@@ -72,7 +78,7 @@ class _FileHandle(paramiko.SFTPHandle):
             super().close()
 
 
-class _LocalSftpInterface(paramiko.SFTPServerInterface):
+class _LocalSftpInterface(_SFTPServerInterfaceBase):  # type: ignore[misc,valid-type]
     def __init__(self, server=None):  # noqa: ANN001 - paramiko passes ServerInterface
         super().__init__(server)
         self.root = Path(server.root)
@@ -118,7 +124,7 @@ class _LocalSftpInterface(paramiko.SFTPServerInterface):
         return candidate.relative_to(self.root.resolve()).as_posix() or "."
 
 
-class _LocalServer(paramiko.ServerInterface):
+class _LocalServer(_ServerInterfaceBase):  # type: ignore[misc,valid-type]
     def __init__(self, root: Path):
         self.root = root
 
@@ -150,6 +156,7 @@ class ParamikoLocalServerTests(unittest.TestCase):
         (cls.root / "plugins" / "notes.txt").write_text("note", encoding="utf-8")
 
         cls.host_key = paramiko.RSAKey.generate(2048)
+        cls.active_host_key = cls.host_key
         from starsboxpvp.sftp_client import host_key_fingerprint_sha256
 
         cls.fingerprint = host_key_fingerprint_sha256(cls.host_key.asbytes())
@@ -178,7 +185,7 @@ class ParamikoLocalServerTests(unittest.TestCase):
 
             def handle(c=conn):
                 transport = paramiko.Transport(c)
-                transport.add_server_key(cls.host_key)
+                transport.add_server_key(cls.active_host_key)
                 transport.set_subsystem_handler(
                     "sftp", paramiko.SFTPServer, sftp_si=_LocalSftpInterface
                 )
@@ -224,6 +231,21 @@ class ParamikoLocalServerTests(unittest.TestCase):
             self.assertEqual(info.size, len("local mock log line\n"))
         finally:
             transport.close()
+
+    def test_ecdsa_host_key_pinned_read(self):
+        from starsboxpvp.sftp_client import SftpReader, host_key_fingerprint_sha256
+
+        ecdsa_key = paramiko.ECDSAKey.generate()
+        fingerprint = host_key_fingerprint_sha256(ecdsa_key.asbytes())
+        type(self).active_host_key = ecdsa_key
+        transport = self._transport(fingerprint=fingerprint)
+        try:
+            transport.connect()
+            reader = SftpReader(transport, sleep=lambda seconds: None)
+            self.assertEqual(reader.read_latest_log(), "local mock log line\n")
+        finally:
+            transport.close()
+            type(self).active_host_key = self.host_key
 
     def test_wrong_pinned_fingerprint_rejected(self):
         from starsboxpvp.sftp_client import SftpError, host_key_fingerprint_sha256
