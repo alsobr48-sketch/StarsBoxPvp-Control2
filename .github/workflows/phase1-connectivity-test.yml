@@ -1,0 +1,70 @@
+name: "Phase 1 — Connectivity Test (SFTP/RCON reachability only)"
+
+# Phase 1 is intentionally limited to TCP reachability checks.
+# - Manual trigger only (workflow_dispatch)
+# - No login attempt, no commands on the server, no file changes
+# - No passwords or secrets are referenced by this workflow at all
+# - Connection values come from GitHub Repository Variables (vars.*)
+# - Runs on GitHub-hosted ubuntu-latest (never self-hosted)
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "اختبار الوصول إلى"
+        required: true
+        default: both
+        type: choice
+        options:
+          - both
+          - sftp_only
+          - rcon_only
+      timeout_seconds:
+        description: "مهلة الاتصال (ثوانٍ)"
+        required: true
+        default: "10"
+        type: choice
+        options:
+          - "5"
+          - "10"
+          - "15"
+
+# Least privilege: this workflow only needs to read the repository.
+permissions:
+  contents: read
+
+# Avoid overlap of two manual connectivity runs.
+concurrency:
+  group: phase1-connectivity-test
+  cancel-in-progress: false
+
+jobs:
+  tcp-reachability:
+    name: TCP reachability only (no login, no commands)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    env:
+      TEST_TARGET: ${{ inputs.target }}
+      CONNECT_TIMEOUT: ${{ inputs.timeout_seconds }}
+      # GitHub Variables (Settings → Secrets and variables → Actions → Variables)
+      # These values are passed to the script via the environment only.
+      # The script deliberately never prints them.
+      MC_SFTP_HOST: ${{ vars.MC_SFTP_HOST }}
+      MC_SFTP_PORT: ${{ vars.MC_SFTP_PORT }}
+      MC_RCON_HOST: ${{ vars.MC_RCON_HOST }}
+      MC_RCON_PORT: ${{ vars.MC_RCON_PORT }}
+      # NOTE: No MC_SFTP_USERNAME, MC_SFTP_PASSWORD, or MC_RCON_PASSWORD
+      # is used in Phase 1, because Phase 1 does not authenticate.
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Test SFTP/RCON TCP reachability (Phase 1 only)
+        run: python scripts/phase1/test_connectivity.py

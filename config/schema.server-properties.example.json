@@ -1,0 +1,16 @@
+{
+  "$comment": "Illustrative schema for the config manager's validate command. It documents expected types/ranges only; it is not a copy of any production server.properties and must not be used to change sensitive settings (online-mode, enable-rcon, rcon.password) without separate manual review in a future approved phase.",
+  "allow_unknown": true,
+  "keys": {
+    "server-port": { "type": "int", "min": 1, "max": 65535 },
+    "query.port": { "type": "int", "min": 1, "max": 65535 },
+    "rcon.port": { "type": "int", "min": 1, "max": 65535 },
+    "max-players": { "type": "int", "min": 1 },
+    "view-distance": { "type": "int", "min": 2, "max": 32 },
+    "simulation-distance": { "type": "int", "min": 2, "max": 32 },
+    "online-mode": { "type": "bool" },
+    "enable-rcon": { "type": "bool" },
+    "enforce-secure-profile": { "type": "bool" },
+    "motd": { "type": "string" }
+  }
+}

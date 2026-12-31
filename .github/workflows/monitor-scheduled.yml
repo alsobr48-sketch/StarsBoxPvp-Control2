@@ -1,0 +1,57 @@
+name: "Monitor — Scheduled (5 min, disabled by default)"
+
+# DISABLED BY DEFAULT. The cron trigger fires every 5 minutes, but the
+# gate step checks the ENABLE_SCHEDULED_CHECKS repository variable and
+# every later step is skipped unless it is exactly "true".
+# The monitor CLI re-checks the same variable (--scheduled) before
+# attempting any connection, so the server is never contacted while
+# the variable is unset or not "true".
+# NOTE: cron only runs from the default branch on GitHub, and GitHub
+# may delay or drop scheduled runs under load (best-effort scheduling).
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: starsboxpvp-connectivity-monitor
+  cancel-in-progress: false
+
+jobs:
+  monitor:
+    name: TCP reachability (scheduled, gated)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      PYTHONPATH: src
+      MC_SFTP_HOST: ${{ vars.MC_SFTP_HOST }}
+      MC_SFTP_PORT: ${{ vars.MC_SFTP_PORT }}
+      MC_RCON_HOST: ${{ vars.MC_RCON_HOST }}
+      MC_RCON_PORT: ${{ vars.MC_RCON_PORT }}
+      ENABLE_SCHEDULED_CHECKS: ${{ vars.ENABLE_SCHEDULED_CHECKS }}
+    steps:
+      - name: Check the scheduled-checks gate
+        id: gate
+        run: |
+          if [ "$ENABLE_SCHEDULED_CHECKS" = "true" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "Scheduled checks disabled; skipping without contacting the server."
+          fi
+
+      - name: Checkout repository
+        if: steps.gate.outputs.enabled == 'true'
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        if: steps.gate.outputs.enabled == 'true'
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run connectivity monitor (scheduled)
+        if: steps.gate.outputs.enabled == 'true'
+        run: python -m starsboxpvp.monitor --scheduled --target both --timeout 10
