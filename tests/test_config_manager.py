@@ -192,5 +192,24 @@ class PlanStageRollbackTests(unittest.TestCase):
             self.assertEqual(load_config(path), {"a": 1})
 
 
+    def test_rollback_refuses_symlink_target_without_touching_external_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            old = base / "config.yml"
+            new = base / "config.new.yml"
+            external = base / "external.yml"
+            old.write_text(OLD_YAML, encoding="utf-8")
+            new.write_text(NEW_YAML, encoding="utf-8")
+            stage_dir = base / "stage"
+            stage_change(old, new, stage_dir)
+
+            external.write_text(NEW_YAML, encoding="utf-8")
+            old.unlink()
+            old.symlink_to(external)
+
+            with self.assertRaises(ConfigError):
+                rollback_stage(stage_dir, old, confirm=True)
+            self.assertEqual(external.read_text(encoding="utf-8"), NEW_YAML)
+
 if __name__ == "__main__":
     unittest.main()
