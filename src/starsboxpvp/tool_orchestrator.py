@@ -1,0 +1,122 @@
+"""Allowlisted, read-only tool router for the StarsBoxPvp control plane.
+
+This layer accepts tool names, never arbitrary Python or shell text. Clients
+are injected by the caller; constructing the router performs no I/O.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Any
+
+from .diagnostics import diagnose_text
+from .security_gate import OperationRequest, PermissionLevel, SafetyGate
+from .sftp_client import SftpError, SftpReader
+from .rcon_client import RconClient
+
+_MAX_LOG_BYTES = 2 * 1024 * 1024
+
+
+class ToolDispatchError(RuntimeError):
+    """Raised when a requested tool is unknown or cannot be safely run."""
+
+
+@dataclass(frozen=True)
+class ToolResult:
+    tool: str
+    data: dict[str, Any]
+
+    def to_dict(self) -> dict[str, Any]:
+        return {"tool": self.tool, "mode": "read-only", "data": self.data}
+
+
+class ReadOnlyToolRouter:
+    """Expose a small fixed set of server reads through existing safety layers."""
+
+    def __init__(self, *, gate: SafetyGate, rcon: RconClient | None = None,
+                 sftp: SftpReader | None = None) -> None:
+        self._gate = gate
+        self._rcon = rcon
+        self._sftp = sftp
+
+    def available_tools(self) -> tuple[str, ...]:
+        available = ["server.status", "server.players", "server.tps",
+                     "server.version", "server.plugins"]
+        if self._sftp is not None:
+            available.extend(["server.latest_log_diagnostics",
+                              "server.plugin_files", "server.read_file"])
+        return tuple(available)
+
+    def dispatch(self, tool: str, arguments: dict[str, Any] | None = None) -> dict[str, Any]:
+        """Execute one exact allowlisted read. Unknown fields/tools are rejected."""
+        args = {} if arguments is None else arguments
+        if not isinstance(args, dict):
+            raise ToolDispatchError("tool arguments must be a JSON object")
+
+        if tool == "server.status":
+            if args:
+                raise ToolDispatchError("this tool accepts no arguments")
+            self._require_read("status")
+            return ToolResult(tool, {"rcon_configured": self._rcon is not None,
+                                     "sftp_configured": self._sftp is not None}).to_dict()
+
+        rcon_commands = {
+            "server.players": ("list", "list"),
+            "server.tps": ("tps", "status"),
+            "server.version": ("version", "status"),
+            "server.plugins": ("plugins", "inventory"),
+        }
+        if tool in rcon_commands:
+            if args:
+                raise ToolDispatchError("this tool accepts no arguments")
+            if self._rcon is None:
+                raise ToolDispatchError("RCON client is not configured")
+            command, operation = rcon_commands[tool]
+            self._require_read(operation)
+            return ToolResult(tool, {"response": self._rcon.execute_readonly(command)}).to_dict()
+
+        if tool not in {"server.latest_log_diagnostics", "server.plugin_files", "server.read_file"}:
+            raise ToolDispatchError("tool is not on the read-only allowlist")
+        if self._sftp is None:
+            raise ToolDispatchError("SFTP reader is not configured")
+
+        try:
+            if tool == "server.latest_log_diagnostics":
+                if args:
+                    raise ToolDispatchError("this tool accepts no arguments")
+                self._require_read("diagnose")
+                log_text = self._sftp.read_latest_log()
+                if len(log_text.encode("utf-8", errors="replace")) > _MAX_LOG_BYTES:
+                    raise ToolDispatchError("latest.log exceeds the diagnostics size limit")
+                return ToolResult(tool, diagnose_text(log_text).to_dict()).to_dict()
+
+            if tool == "server.plugin_files":
+                if args:
+                    raise ToolDispatchError("this tool accepts no arguments")
+                self._require_read("inventory")
+                entries = self._sftp.list_plugin_jars()
+                return ToolResult(tool, {"plugins": [entry.to_dict() for entry in entries]}).to_dict()
+
+            if set(args) != {"path"} or not isinstance(args["path"], str):
+                raise ToolDispatchError("server.read_file requires exactly one string field: path")
+            self._require_read("read_file", path=args["path"])
+            content = self._sftp.read_text(args["path"])
+            normalized = self._sftp.validate_path(args["path"]).as_posix()
+            return ToolResult(tool, {"path": normalized, "content": content}).to_dict()
+        except SftpError as exc:
+            raise ToolDispatchError("SFTP read was rejected or failed safely") from exc
+
+    def _require_read(self, operation: str, *, path: str | None = None) -> None:
+        normalized_path = path
+        allowed_path = False
+        if path is not None:
+            if self._sftp is None:
+                raise ToolDispatchError("SFTP reader is not configured")
+            try:
+                normalized_path = self._sftp.validate_path(path).as_posix()
+            except SftpError as exc:
+                raise ToolDispatchError("path is not allowed") from exc
+            allowed_path = True
+        self._gate.require(OperationRequest(
+            operation=operation, level=PermissionLevel.READ,
+            path=normalized_path, path_allowed=allowed_path,
+        ))
