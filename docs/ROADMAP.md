@@ -15,7 +15,7 @@
 | الإضافات | 14 إضافة محمّلة |
 | Gemini Function Calling | **نجح حيًا** على `gemini-3.8-flash` واستدعى `diagnose_server` |
 | تشغيل ChatGPT عبر GitHub | **نجح**؛ يوجد مسار مباشر `RCON_DIAGNOSTICS_DIRECT` ينفذ `server.diagnostics` دون اعتماد على Gemini |
-| SFTP إلى MCServerHost | غير متحقق حيًا بعد؛ طبقة Paramiko واختبارات loopback موجودة |
+| SFTP إلى MCServerHost | **لم يتصل**؛ محاولة [run #53184949477](https://github.com/alsobr48-sketch/StarsBoxPvp-Control2/actions/runs/53184949477) أثبتت أن جميع حقول SFTP الخمسة فارغة في GitHub Runner، فرفض الفحص المسبق قبل SSH |
 | النسخ الاحتياطي/إدارة الإضافات/الإعدادات | أدوات محلية واختبارات؛ لا تُنفّذ على السيرفر |
 | الكتابة وAPPLY والأوامر الإدارية | **مقفلة**؛ لا يوجد مسار إنتاجي للكتابة |
 
