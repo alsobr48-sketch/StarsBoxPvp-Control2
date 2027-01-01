@@ -38,7 +38,7 @@ class GeminiReadOnlyAgentTests(unittest.TestCase):
     def test_default_timeout_and_low_latency_reasoning_config(self):
         opener = Mock(side_effect=[response([{"text": "ready"}])])
         agent = GeminiReadOnlyAgent(FakeRouter(), api_key="fake-key", opener=opener)
-        self.assertEqual(agent.timeout, 90.0)
+        self.assertEqual(agent.timeout, 120.0)
         agent._generate([])
         request = opener.call_args.args[0]
         body = json.loads(request.data.decode("utf-8"))
