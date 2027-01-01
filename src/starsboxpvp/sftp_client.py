@@ -1,9 +1,8 @@
 """Safe SFTP layer: path policy, read/write separation, bounded retries.
 
-The actual SSH transport lives in :mod:`starsboxpvp.sftp_paramiko` and
-is only imported when a future, approved connection phase runs. This
-module defines the transport interface so the policy logic can be unit
-tested against an in-memory fake without any network or credentials.
+The actual SSH transport lives in :mod:`starsboxpvp.sftp_paramiko`.
+This module defines the transport interface so policy logic can be tested
+against an in-memory fake without any network or credentials.
 """
 
 from __future__ import annotations
