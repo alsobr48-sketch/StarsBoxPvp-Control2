@@ -29,6 +29,15 @@ class WorkflowContractTests(unittest.TestCase):
             self.assertIn(needle, text)
         self.assertNotIn("secrets.", text)
 
+    def test_ci_downloads_pull_request_head_from_its_source_repository(self):
+        text = read(".github/workflows/ci.yml")
+        self.assertIn(
+            "SOURCE_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name || github.repository }}",
+            text,
+        )
+        self.assertIn('repo = os.environ["SOURCE_REPOSITORY"]', text)
+        self.assertIn("pull_request may originate from a fork", text)
+
     def test_scheduled_monitor_is_gated_off_by_default(self):
         text = read(".github/workflows/monitor-scheduled.yml")
         self.assertIn('cron: "*/5 * * * *"', text)
