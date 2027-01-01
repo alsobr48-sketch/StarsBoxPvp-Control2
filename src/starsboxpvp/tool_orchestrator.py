@@ -60,6 +60,8 @@ class ReadOnlyToolRouter:
                               "server.plugin_files", "server.read_file",
                               "server.bedrock_java_diagnostics",
                               "server.java_warning_diagnostics"])
+        if self._rcon is not None and self._sftp is not None:
+            available.append("server.full_diagnostics")
         return tuple(available)
 
     def dispatch(self, tool: str, arguments: dict[str, Any] | None = None) -> dict[str, Any]:
@@ -132,6 +134,99 @@ class ReadOnlyToolRouter:
                     "count_parsed": count is not None,
                 }).to_dict()
             return ToolResult(tool, {"response": response}).to_dict()
+
+        if tool == "server.full_diagnostics":
+            if args:
+                raise ToolDispatchError("this tool accepts no arguments")
+            if self._rcon is None or self._sftp is None:
+                raise ToolDispatchError("full diagnostics requires both RCON and SFTP clients")
+            self._require_read("diagnose")
+
+            server = self.dispatch("server.diagnostics")["data"]
+            log_data = self.dispatch("server.latest_log_diagnostics")["data"]
+            java_data = self.dispatch("server.java_warning_diagnostics")["data"]
+
+            # INFO is context, not an incident. Keep only actionable non-Bedrock
+            # ERROR/WARN findings and never return raw production log evidence.
+            log_findings = [
+                item for item in log_data.get("findings", [])
+                if isinstance(item, dict)
+                and item.get("severity") in {"ERROR", "WARN"}
+                and item.get("category") != "geyser_floodgate"
+            ]
+            safe_log_findings = [{
+                key: item.get(key)
+                for key in (
+                    "severity", "category", "message", "probable_cause",
+                    "suggested_fix", "verification", "count", "first_line",
+                )
+            } for item in log_findings]
+
+            is_bedrock = lambda value: any(
+                marker in str(value).casefold() for marker in ("geyser", "floodgate")
+            )
+            plugin_names = [
+                name for name in java_data.get("installed_plugin_names", [])
+                if not is_bedrock(name)
+            ]
+            plugin_versions = [
+                item for item in java_data.get("plugin_versions", [])
+                if isinstance(item, dict) and not is_bedrock(item.get("plugin_jar", ""))
+            ]
+            java_findings = []
+            for item in java_data.get("findings", []):
+                if not isinstance(item, dict) or item.get("category") == "geyser_floodgate":
+                    continue
+                java_findings.append({
+                    "line": item.get("line"),
+                    "severity": item.get("severity"),
+                    "category": item.get("category"),
+                    "patterns": item.get("patterns", []),
+                    "context_plugin_names": [
+                        name for name in item.get("matched_installed_plugins", [])
+                        if not is_bedrock(name)
+                    ],
+                    "event_class": item.get("event_class"),
+                    "exception_types": item.get("exception_types", []),
+                    "top_stack_frames": item.get("top_stack_frames", []),
+                    "occurrences": item.get("occurrences", 1),
+                    "stack_trace_or_exception_identified": bool(
+                        item.get("event_class") or item.get("exception_types")
+                        or item.get("top_stack_frames")
+                    ),
+                })
+
+            players = server.get("players", {})
+            tps = server.get("tps", {})
+            version = server.get("version", {})
+            return ToolResult(tool, {
+                "server": {
+                    "online_player_count": players.get("online_player_count"),
+                    "player_names_withheld": True,
+                    "tps_response": tps.get("response"),
+                    "version_response": version.get("response"),
+                },
+                "logs": {
+                    "total_lines": log_data.get("total_lines"),
+                    "log_level_counts": log_data.get("level_counts", {}),
+                    "non_bedrock_actionable_findings": safe_log_findings,
+                    "non_bedrock_actionable_finding_count": len(safe_log_findings),
+                },
+                "plugins": {
+                    "installed_non_bedrock_plugin_count": len(plugin_names),
+                    "installed_non_bedrock_plugin_names": plugin_names,
+                    "versions": plugin_versions,
+                },
+                "java_warning_attribution": {
+                    "warning_count": java_data.get("java_warning_count", 0),
+                    "error_count": java_data.get("java_error_count", 0),
+                    "findings": java_findings,
+                    "interpretation": (
+                        "A plugin mentioned near a warning is contextual only; root cause is "
+                        "unconfirmed unless exception, event, or stack evidence is present."
+                    ),
+                },
+            }).to_dict()
 
         if tool == "server.bedrock_java_diagnostics":
             if args:

@@ -63,7 +63,7 @@ class ReadOnlyRouterTests(unittest.TestCase):
         self.router = ReadOnlyToolRouter(gate=SafetyGate(), rcon=self.rcon, sftp=self.sftp)
 
     def test_fixed_tool_inventory(self):
-        self.assertEqual(len(self.router.available_tools()), 11)
+        self.assertEqual(len(self.router.available_tools()), 12)
         self.assertNotIn("server.execute", self.router.available_tools())
 
     def test_players_result_exposes_count_without_names(self):
@@ -128,6 +128,49 @@ class ReadOnlyRouterTests(unittest.TestCase):
         self.assertEqual(result["mode"], "read-only")
         self.assertIn("findings", result["data"])
         self.assertNotIn("content", result["data"])
+
+    def test_full_diagnostics_combines_rcon_and_sftp_and_excludes_bedrock(self):
+        java_result = {
+            "status": "ok",
+            "installed_plugin_names": ["ViaVersion", "Geyser-Spigot", "floodgate-spigot"],
+            "plugin_versions": [
+                {"plugin_jar": "ViaVersion", "version": "5.13.2", "version_source": "explicit_startup_log_token"},
+                {"plugin_jar": "Geyser-Spigot", "version": "2.13.0-SNAPSHOT", "version_source": "explicit_startup_log_token"},
+                {"plugin_jar": "floodgate-spigot", "version": None, "version_source": "not_found"},
+            ],
+            "java_warning_count": 1, "java_error_count": 0,
+            "findings": [{
+                "line": 205, "patterns": ["generic_java_warning"],
+                "matched_installed_plugins": ["ViaVersion"], "event_class": None,
+                "exception_types": [], "top_stack_frames": [], "severity": "WARN",
+                "category": "java_generic", "occurrences": 1,
+            }],
+        }
+        with patch("starsboxpvp.java_warning_diagnostics.diagnose_java_warnings", return_value=java_result):
+            result = self.router.dispatch("server.full_diagnostics")
+        data = result["data"]
+        self.assertEqual(data["server"]["online_player_count"], 1)
+        self.assertTrue(data["server"]["player_names_withheld"])
+        self.assertEqual(data["server"]["tps_response"], "20.0")
+        self.assertEqual(data["server"]["version_response"], "Paper mock")
+        self.assertEqual(data["logs"]["non_bedrock_actionable_finding_count"], 1)
+        self.assertEqual(data["logs"]["non_bedrock_actionable_findings"][0]["category"], "plugin_load")
+        self.assertEqual(data["plugins"]["installed_non_bedrock_plugin_names"], ["ViaVersion"])
+        self.assertEqual(data["plugins"]["versions"][0]["version"], "5.13.2")
+        finding = data["java_warning_attribution"]["findings"][0]
+        self.assertEqual(finding["context_plugin_names"], ["ViaVersion"])
+        self.assertFalse(finding["stack_trace_or_exception_identified"])
+        self.assertNotIn("evidence", str(data).casefold())
+        self.assertNotIn("geyser", str(data).casefold())
+        self.assertNotIn("floodgate", str(data).casefold())
+        self.assertNotIn("PrivatePlayer", str(data))
+        self.assertNotIn("203.0.113.44", str(data))
+        self.assertEqual(self.rcon.commands, ["list", "tps", "version", "plugins"])
+
+    def test_full_diagnostics_requires_both_clients(self):
+        router = ReadOnlyToolRouter(gate=SafetyGate(), rcon=self.rcon)
+        with self.assertRaises(ToolDispatchError):
+            router.dispatch("server.full_diagnostics")
 
     def test_bedrock_java_diagnostics_is_allowlisted_and_read_only(self):
         with patch(

@@ -45,6 +45,7 @@ _FUNCTIONS = {
     "get_server_version": ("server.version", "Read the Paper server version using the fixed RCON version command."),
     "get_server_plugins": ("server.plugins", "Read the loaded plugin list using the fixed RCON plugins command."),
     "diagnose_server": ("server.diagnostics", "Run one combined read-only server check: player count only, TPS, Paper/Minecraft version, and loaded plugins."),
+    "diagnose_full_server": ("server.full_diagnostics", "Run a combined RCON and SFTP read-only report: server health, actionable non-Bedrock log findings, plugin versions, and Java warning attribution."),
     "diagnose_latest_log": ("server.latest_log_diagnostics", "Read latest.log and return redacted structured diagnostics."),
     "list_plugin_files": ("server.plugin_files", "List plugin JAR filenames and sizes; do not read binary JAR contents."),
     "read_server_text_file": ("server.read_file", "Read one allowlisted text/config file with size limit and secret redaction."),

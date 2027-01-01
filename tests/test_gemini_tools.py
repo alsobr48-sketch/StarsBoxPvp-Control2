@@ -96,6 +96,21 @@ class GeminiReadOnlyAgentTests(unittest.TestCase):
         self.assertIn("اكتمل فحص StarsBoxPvp", result["answer"])
         self.assertEqual(agent._opener.call_count, 1)
 
+    def test_full_server_diagnostic_function_is_declared_and_routed(self):
+        router = FakeRouter(("server.full_diagnostics",))
+        agent = GeminiReadOnlyAgent(
+            router, api_key="fake-key",
+            opener=Mock(side_effect=[
+                response([{"functionCall": {"name": "diagnose_full_server", "args": {}}}]),
+                response([{"text": "One Java warning remains."}]),
+            ]),
+        )
+        declarations = {item["name"] for item in agent._declarations()}
+        self.assertEqual(declarations, {"diagnose_full_server"})
+        result = agent.ask("Run the full server report, excluding Bedrock.")
+        self.assertEqual(router.calls, [("server.full_diagnostics", {})])
+        self.assertEqual(result["tool_calls"], [{"function": "diagnose_full_server", "ok": True}])
+
     def test_function_call_is_routed_then_summarized(self):
         router = FakeRouter(("server.tps",))
         agent = GeminiReadOnlyAgent(
