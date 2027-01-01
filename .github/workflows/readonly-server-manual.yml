@@ -19,6 +19,7 @@ on:
           - server.plugins
           - server.diagnostics
           - server.latest_log_diagnostics
+          - server.bedrock_java_diagnostics
           - server.plugin_files
           - server.read_file
           - ai.ask
@@ -92,7 +93,7 @@ jobs:
           set -euo pipefail
           REQUEST_MODE="$(head -n 1 .github/trigger-gemini-readonly.txt)"
           case "$REQUEST_MODE" in
-            RCON_DIAGNOSTICS_DIRECT|SFTP_LOG_DIAGNOSTICS_DIRECT|GEMINI_HEALTH_CHECK) ;;
+            RCON_DIAGNOSTICS_DIRECT|SFTP_LOG_DIAGNOSTICS_DIRECT|SFTP_BEDROCK_JAVA_DIAGNOSTICS_DIRECT|GEMINI_HEALTH_CHECK) ;;
             *) REQUEST_MODE="GEMINI_ASK" ;;
           esac
           echo "mode=$REQUEST_MODE" >> "$GITHUB_OUTPUT"
@@ -126,6 +127,17 @@ jobs:
         run: |
           set -euo pipefail
           python -m starsboxpvp.readonly_server --tool server.latest_log_diagnostics
+      - name: Run ChatGPT-triggered Geyser Floodgate and Java diagnostics
+        if: github.event_name == 'push' && steps.chatgpt_request.outputs.mode == 'SFTP_BEDROCK_JAVA_DIAGNOSTICS_DIRECT'
+        env:
+          MC_SFTP_HOST: ${{ vars.MC_SFTP_HOST }}
+          MC_SFTP_PORT: ${{ vars.MC_SFTP_PORT }}
+          MC_SFTP_USERNAME: ${{ vars.MC_SFTP_USERNAME }}
+          MC_SFTP_HOST_KEY_SHA256: ${{ steps.sftp_host_key_pin.outputs.sha256 }}
+          MC_SFTP_PASSWORD: ${{ secrets.MC_SFTP_PASSWORD }}
+        run: |
+          set -euo pipefail
+          python -m starsboxpvp.readonly_server --tool server.bedrock_java_diagnostics
       - name: Run one RCON read-only operation
         if: github.event.inputs.tool == 'server.players' || github.event.inputs.tool == 'server.tps' || github.event.inputs.tool == 'server.version' || github.event.inputs.tool == 'server.plugins' || github.event.inputs.tool == 'server.diagnostics'
         env:
@@ -136,7 +148,7 @@ jobs:
           set -euo pipefail
           python -m starsboxpvp.readonly_server --tool "${{ github.event.inputs.tool }}"
       - name: Run one SFTP read-only operation
-        if: github.event.inputs.tool == 'server.latest_log_diagnostics' || github.event.inputs.tool == 'server.plugin_files' || github.event.inputs.tool == 'server.read_file'
+        if: github.event.inputs.tool == 'server.latest_log_diagnostics' || github.event.inputs.tool == 'server.bedrock_java_diagnostics' || github.event.inputs.tool == 'server.plugin_files' || github.event.inputs.tool == 'server.read_file'
         env:
           MC_SFTP_HOST: ${{ vars.MC_SFTP_HOST }}
           MC_SFTP_PORT: ${{ vars.MC_SFTP_PORT }}
@@ -152,7 +164,7 @@ jobs:
             python -m starsboxpvp.readonly_server --tool "${{ github.event.inputs.tool }}"
           fi
       - name: Check outbound Google API connectivity
-        if: (github.event_name == 'push' && steps.chatgpt_request.outputs.mode != 'RCON_DIAGNOSTICS_DIRECT' && steps.chatgpt_request.outputs.mode != 'SFTP_LOG_DIAGNOSTICS_DIRECT') || github.event.inputs.tool == 'ai.ask'
+        if: (github.event_name == 'push' && steps.chatgpt_request.outputs.mode != 'RCON_DIAGNOSTICS_DIRECT' && steps.chatgpt_request.outputs.mode != 'SFTP_LOG_DIAGNOSTICS_DIRECT' && steps.chatgpt_request.outputs.mode != 'SFTP_BEDROCK_JAVA_DIAGNOSTICS_DIRECT') || github.event.inputs.tool == 'ai.ask'
         run: |
           python - <<'PY'
           import socket
