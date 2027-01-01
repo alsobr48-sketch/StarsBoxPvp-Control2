@@ -136,6 +136,10 @@ jobs:
           trap 'rm -f "$KEY_FILE"' EXIT
           if [[ "$GITHUB_EVENT_NAME" == "push" ]]; then
             SELECTED_QUESTION="$(cat .github/trigger-gemini-readonly.txt)"
+            if [[ "$SELECTED_QUESTION" == "GEMINI_HEALTH_CHECK" ]]; then
+              python -m starsboxpvp.readonly_server --gemini-health-check
+              exit 0
+            fi
           else
             SELECTED_QUESTION="$MANUAL_QUESTION"
           fi
