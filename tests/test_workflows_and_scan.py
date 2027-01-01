@@ -80,6 +80,27 @@ class WorkflowContractTests(unittest.TestCase):
             self.assertIn("timeout-minutes:", text, path.name)
             self.assertIn("concurrency:", text, path.name)
 
+
+    def test_manual_readonly_workflow_scopes_credentials_and_has_no_write_tools(self):
+        text = read(".github/workflows/readonly-server-manual.yml")
+        self.assertIn("workflow_dispatch:", text)
+        self.assertIn("contents: read", text)
+        self.assertIn("timeout-minutes: 5", text)
+        self.assertIn("server.latest_log_diagnostics", text)
+        self.assertIn("server.read_file", text)
+        self.assertNotIn("shell.exec", text)
+        self.assertNotIn("server.stop", text)
+        job_env = text.split("    steps:", 1)[0]
+        self.assertNotIn("secrets.", job_env)
+        rcon_step = text.split("- name: Run one RCON read-only operation", 1)[1].split(
+            "- name: Run one SFTP read-only operation", 1
+        )[0]
+        sftp_step = text.split("- name: Run one SFTP read-only operation", 1)[1]
+        self.assertIn("secrets.MC_RCON_PASSWORD", rcon_step)
+        self.assertNotIn("secrets.MC_SFTP_PASSWORD", rcon_step)
+        self.assertIn("secrets.MC_SFTP_PASSWORD", sftp_step)
+        self.assertNotIn("secrets.MC_RCON_PASSWORD", sftp_step)
+
     def test_yaml_workflows_parse_when_pyyaml_available(self):
         try:
             import yaml
