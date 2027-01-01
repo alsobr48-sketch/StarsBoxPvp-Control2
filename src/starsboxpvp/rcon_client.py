@@ -249,13 +249,15 @@ class RconClient:
         reader, sock = self._reader, self._sock
         self._reader = None
         self._sock = None
-        if reader is not None:
-            reader.close()
-        if sock is not None:
-            try:
-                sock.close()
-            except OSError:
-                pass
+        try:
+            if reader is not None:
+                reader.close()
+        finally:
+            if sock is not None:
+                try:
+                    sock.close()
+                except OSError:
+                    pass
 
     def __enter__(self) -> "RconClient":
         self.connect()
