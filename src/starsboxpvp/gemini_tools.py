@@ -48,6 +48,7 @@ _FUNCTIONS = {
     "diagnose_full_server": ("server.full_diagnostics", "Run a combined RCON and SFTP read-only report: server health, actionable non-Bedrock log findings, plugin versions, and Java warning attribution."),
     "diagnose_latest_log": ("server.latest_log_diagnostics", "Read latest.log and return redacted structured diagnostics."),
     "list_plugin_files": ("server.plugin_files", "List plugin JAR filenames and sizes; do not read binary JAR contents."),
+    "inspect_plugin_storage": ("server.plugin_inventory", "Inspect only bounded metadata for the plugins directory: file counts, extensions, sizes, with no file or directory names and no content reads."),
     "read_server_text_file": ("server.read_file", "Read one allowlisted text/config file with size limit and secret redaction."),
 }
 

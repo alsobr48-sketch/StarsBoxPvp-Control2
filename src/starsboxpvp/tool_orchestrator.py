@@ -59,7 +59,8 @@ class ReadOnlyToolRouter:
             available.extend(["server.latest_log_diagnostics",
                               "server.plugin_files", "server.read_file",
                               "server.bedrock_java_diagnostics",
-                              "server.java_warning_diagnostics"])
+                              "server.java_warning_diagnostics",
+                              "server.plugin_inventory"])
         if self._rcon is not None and self._sftp is not None:
             available.append("server.full_diagnostics")
         return tuple(available)
@@ -228,6 +229,17 @@ class ReadOnlyToolRouter:
                 },
             }).to_dict()
 
+        if tool == "server.plugin_inventory":
+            if args:
+                raise ToolDispatchError("this tool accepts no arguments")
+            if self._sftp is None:
+                raise ToolDispatchError("SFTP reader is not configured")
+            self._require_read("inventory")
+            try:
+                return ToolResult(tool, self._build_plugin_inventory()).to_dict()
+            except SftpError as exc:
+                raise ToolDispatchError("plugin inventory was rejected or failed safely") from exc
+
         if tool == "server.bedrock_java_diagnostics":
             if args:
                 raise ToolDispatchError("this tool accepts no arguments")
@@ -288,6 +300,126 @@ class ReadOnlyToolRouter:
             return ToolResult(tool, {"path": normalized_path, "content": redact_text(content)}).to_dict()
         except SftpError as exc:
             raise ToolDispatchError("SFTP read was rejected or failed safely") from exc
+
+    def _build_plugin_inventory(self) -> dict[str, Any]:
+        """Return bounded metadata-only counts for plugin files; never expose file paths."""
+        assert self._sftp is not None
+        max_depth = 6
+        max_directories = 300
+        max_entries = 2500
+        max_total_bytes = 2 * 1024 * 1024 * 1024
+        stack: list[tuple[str, int, str]] = []
+        root_entries = self._sftp.list_directory("plugins")
+        file_count = 0
+        total_bytes = 0
+        directories_scanned = 0
+        symlinks_skipped = 0
+        bedrock_entries_skipped = 0
+        invalid_names_skipped = 0
+        unknown_size_count = 0
+        entries_seen = 0
+        truncated = False
+        extension_counts: dict[str, int] = {}
+        extension_bytes: dict[str, int] = {}
+
+        def is_bedrock(value: str) -> bool:
+            folded = value.casefold()
+            return "geyser" in folded or "floodgate" in folded
+
+        def classify_file(name: str, size: int | None) -> bool:
+            nonlocal file_count, total_bytes, unknown_size_count, truncated
+            suffix = PurePosixPath(name).suffix.lower() or "[no_extension]"
+            if suffix not in {
+                ".jar", ".yml", ".yaml", ".json", ".properties", ".toml",
+                ".txt", ".db", ".sqlite", ".sqlite3", ".dat", ".zip", ".log",
+            }:
+                suffix = "[other]"
+            safe_size = size if isinstance(size, int) and size >= 0 else None
+            if safe_size is None:
+                unknown_size_count += 1
+            elif total_bytes + safe_size > max_total_bytes:
+                truncated = True
+                return False
+            file_count += 1
+            extension_counts[suffix] = extension_counts.get(suffix, 0) + 1
+            if safe_size is not None:
+                total_bytes += safe_size
+                extension_bytes[suffix] = extension_bytes.get(suffix, 0) + safe_size
+            return True
+
+        for entry in sorted(root_entries, key=lambda item: item.path.casefold()):
+            entries_seen += 1
+            if entries_seen > max_entries:
+                truncated = True
+                break
+            name = entry.path
+            if entry.is_symlink:
+                symlinks_skipped += 1
+                continue
+            if not name or name in {".", ".."} or "/" in name or "\\" in name or "\x00" in name:
+                invalid_names_skipped += 1
+                continue
+            if is_bedrock(name):
+                bedrock_entries_skipped += 1
+                continue
+            if entry.is_directory:
+                stack.append((f"plugins/{name}", 1, name))
+            else:
+                if not classify_file(name, entry.size):
+                    break
+
+        while stack and not truncated:
+            directory_path, depth, top_level = stack.pop()
+            if directories_scanned >= max_directories or depth > max_depth:
+                truncated = True
+                break
+            directories_scanned += 1
+            children = self._sftp.list_directory(directory_path)
+            for entry in sorted(children, key=lambda item: item.path.casefold()):
+                entries_seen += 1
+                if entries_seen > max_entries:
+                    truncated = True
+                    break
+                name = entry.path
+                if entry.is_symlink:
+                    symlinks_skipped += 1
+                    continue
+                if not name or name in {".", ".."} or "/" in name or "\\" in name or "\x00" in name:
+                    invalid_names_skipped += 1
+                    continue
+                if is_bedrock(top_level) or is_bedrock(name):
+                    bedrock_entries_skipped += 1
+                    continue
+                if entry.is_directory:
+                    if depth >= max_depth:
+                        truncated = True
+                        break
+                    stack.append((f"{directory_path}/{name}", depth + 1, top_level))
+                elif not classify_file(name, entry.size):
+                    break
+
+        return {
+            "scope": "plugins_directory_metadata_only",
+            "file_names_withheld": True,
+            "directory_names_withheld": True,
+            "files_scanned": file_count,
+            "directories_scanned": directories_scanned,
+            "total_file_bytes": total_bytes,
+            "unknown_file_sizes": unknown_size_count,
+            "files_by_extension": dict(sorted(extension_counts.items())),
+            "bytes_by_extension": dict(sorted(extension_bytes.items())),
+            "symlinks_skipped": symlinks_skipped,
+            "bedrock_entries_skipped": bedrock_entries_skipped,
+            "invalid_names_skipped": invalid_names_skipped,
+            "truncated_by_safety_limit": truncated,
+            "limits": {
+                "max_depth": max_depth,
+                "max_directories": max_directories,
+                "max_entries": max_entries,
+                "max_total_bytes": max_total_bytes,
+            },
+            "file_contents_read": False,
+        }
 
     def _require_read(self, operation: str, *, path: str | None = None) -> None:
         normalized_path = path

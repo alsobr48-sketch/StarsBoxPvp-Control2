@@ -111,6 +111,21 @@ class GeminiReadOnlyAgentTests(unittest.TestCase):
         self.assertEqual(router.calls, [("server.full_diagnostics", {})])
         self.assertEqual(result["tool_calls"], [{"function": "diagnose_full_server", "ok": True}])
 
+    def test_plugin_storage_inventory_function_is_declared_and_routed(self):
+        router = FakeRouter(("server.plugin_inventory",))
+        agent = GeminiReadOnlyAgent(
+            router, api_key="fake-key",
+            opener=Mock(side_effect=[
+                response([{"functionCall": {"name": "inspect_plugin_storage", "args": {}}}]),
+                response([{"text": "The plugin data tree contains configuration and database files."}]),
+            ]),
+        )
+        declarations = {item["name"] for item in agent._declarations()}
+        self.assertEqual(declarations, {"inspect_plugin_storage"})
+        result = agent.ask("Inspect plugin storage metadata only.")
+        self.assertEqual(router.calls, [("server.plugin_inventory", {})])
+        self.assertEqual(result["tool_calls"], [{"function": "inspect_plugin_storage", "ok": True}])
+
     def test_function_call_is_routed_then_summarized(self):
         router = FakeRouter(("server.tps",))
         agent = GeminiReadOnlyAgent(

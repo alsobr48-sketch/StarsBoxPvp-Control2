@@ -63,7 +63,7 @@ class ReadOnlyRouterTests(unittest.TestCase):
         self.router = ReadOnlyToolRouter(gate=SafetyGate(), rcon=self.rcon, sftp=self.sftp)
 
     def test_fixed_tool_inventory(self):
-        self.assertEqual(len(self.router.available_tools()), 12)
+        self.assertEqual(len(self.router.available_tools()), 13)
         self.assertNotIn("server.execute", self.router.available_tools())
 
     def test_players_result_exposes_count_without_names(self):
@@ -206,6 +206,38 @@ class ReadOnlyRouterTests(unittest.TestCase):
     def test_plugin_inventory_is_filtered_to_jars(self):
         result = self.router.dispatch("server.plugin_files")
         self.assertEqual([x["path"] for x in result["data"]["plugins"]], ["Test.jar"])
+
+    def test_plugin_inventory_reports_metadata_counts_without_names_or_contents(self):
+        directories = {
+            "plugins": [
+                SftpEntry("Alpha", None, True),
+                SftpEntry("Geyser-Spigot", None, True),
+                SftpEntry("Alpha.jar", 10, False),
+                SftpEntry("floodgate-spigot.jar", 500, False),
+                SftpEntry("linked", 0, True, is_symlink=True),
+            ],
+            "plugins/Alpha": [
+                SftpEntry("config.yml", 30, False),
+                SftpEntry("private-users.db", 100, False),
+                SftpEntry("messages", None, True),
+            ],
+            "plugins/Alpha/messages": [SftpEntry("private-name.json", 20, False)],
+        }
+        with patch.object(self.sftp, "list_directory", side_effect=lambda path: directories[path]):
+            result = self.router.dispatch("server.plugin_inventory")
+        data = result["data"]
+        self.assertEqual(data["files_scanned"], 3)
+        self.assertEqual(data["directories_scanned"], 2)
+        self.assertEqual(data["total_file_bytes"], 150)
+        self.assertEqual(data["files_by_extension"], {".db": 1, ".json": 1, ".yml": 1})
+        self.assertEqual(data["symlinks_skipped"], 1)
+        self.assertFalse(data["file_contents_read"])
+        self.assertTrue(data["file_names_withheld"])
+        self.assertNotIn("private-users.db", str(result))
+        self.assertNotIn("private-name", str(result))
+        self.assertNotIn("Geyser", str(result))
+        self.assertNotIn("floodgate", str(result).casefold())
+        self.assertIn("server.plugin_inventory", self.router.available_tools())
 
     def test_read_file_requires_exact_arguments_and_allowlisted_path(self):
         with self.assertRaises(ToolDispatchError):

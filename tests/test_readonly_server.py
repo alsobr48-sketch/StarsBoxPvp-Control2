@@ -103,6 +103,15 @@ class ReadOnlyServerConfigTests(unittest.TestCase):
         run_tool.assert_called_once_with("server.full_diagnostics", None)
         self.assertIn('"ok": true', output.getvalue())
 
+    def test_plugin_inventory_is_a_supported_cli_sftp_tool(self):
+        output = io.StringIO()
+        with patch.object(readonly_server, "run_tool", return_value={"mode": "read-only", "data": {}}) as run_tool:
+            with contextlib.redirect_stdout(output):
+                result = readonly_server.main(["--tool", "server.plugin_inventory"])
+        self.assertEqual(result, 0)
+        run_tool.assert_called_once_with("server.plugin_inventory", None)
+        self.assertIn('"ok": true', output.getvalue())
+
     def test_bedrock_java_diagnostics_is_a_supported_cli_sftp_tool(self):
         output = io.StringIO()
         with patch.object(
