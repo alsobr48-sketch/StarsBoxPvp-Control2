@@ -9,6 +9,19 @@
 
 نتيجة القراءة الحية: 245 سطرًا، منها 222 INFO و22 WARN وسطر UNKNOWN واحد.
 لم تُعرض أسطر السجل الأصلية؛ حُجبت الأدلة النصية لتجنب كشف أسماء اللاعبين أو عناوين IP.
+
+آخر تحقق مباشر من Geyser/Floodgate في [run #53191860548](https://github.com/alsobr48-sketch/StarsBoxPvp-Control2/actions/runs/53191860548):
+- Geyser `java.auth-type=floodgate` ومنفذ Bedrock `10020/UDP`.
+- سجل Geyser/Floodgate: 22 INFO و2 WARN و0 ERROR.
+- ملف المفتاح المحدد في Floodgate موجود كملف عادي، وحجمه الظاهر عبر SFTP stat هو 16 بايت.
+  هذا فحص metadata فقط؛ لم تُقرأ محتويات الملف، ولذلك لم يتم التحقق من أنه مفتاح PEM صالح.
+- لم يُثبت السجل استثناء Java محدداً أو Stack Trace. يوجد تحذير واحد في سياق ViaVersion عند السطر 205، لكن ذلك لا يثبت أن ViaVersion هو السبب.
+
+فحص RCON في [run #53190649519](https://github.com/alsobr48-sketch/StarsBoxPvp-Control2):
+Paper `1.21.11-133`، TPS `20.0` في قياسات الدقيقة و5 و15 دقيقة، ولا يعرض التقرير أسماء اللاعبين.
+
+فحوصات CI على [run #53191860391](https://github.com/alsobr48-sketch/StarsBoxPvp-Control2/actions/runs/53191860391)
+نجحت مع 197 اختباراً وفحص YAML وفحص الأسرار.
 البصمة الحالية محفوظة في `config/sftp_host_key_sha256.txt` ويستخدمها الـWorkflow كمرجع ثابت في الاتصالات اللاحقة.
 إذا غيّر المزود مفتاح SSH، سيرفض الاتصال حتى تُراجع البصمة وتُحدّث يدويًا.
 
