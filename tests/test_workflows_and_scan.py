@@ -105,6 +105,11 @@ class WorkflowContractTests(unittest.TestCase):
         self.assertNotIn("secrets.MC_RCON_PASSWORD", sftp_step)
         self.assertIn("inputs.tool == 'ai.ask'", gemini_step)
         self.assertIn("secrets.GEMINI_API_KEY", gemini_step)
+        self.assertIn("RUNNER_TEMP/gemini_api_key.txt", gemini_step)
+        self.assertIn("chmod 600", gemini_step)
+        self.assertIn("GEMINI_API_KEY_FILE", gemini_step)
+        self.assertIn("unset GEMINI_API_KEY", gemini_step)
+        self.assertIn("trap", gemini_step)
         self.assertIn("secrets.MC_RCON_PASSWORD", gemini_step)
         self.assertIn("secrets.MC_SFTP_PASSWORD", gemini_step)
 
