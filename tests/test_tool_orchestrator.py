@@ -13,11 +13,14 @@ from starsboxpvp.tool_orchestrator import ReadOnlyToolRouter, ToolDispatchError
 
 
 class FakeRcon:
-    def __init__(self):
+    def __init__(self, version_responses=None):
         self.commands = []
+        self.version_responses = list(version_responses or [])
 
     def execute_readonly(self, command):
         self.commands.append(command)
+        if command == "version" and self.version_responses:
+            return self.version_responses.pop(0)
         return {"list": "There are 1 of a max of 20 players online: Alice", "tps": "20.0",
                 "version": "Paper mock", "plugins": "Plugins (1): Test"}[command]
 
@@ -74,6 +77,41 @@ class ReadOnlyRouterTests(unittest.TestCase):
         self.assertEqual(data["plugins"]["response"], "Plugins (1): Test")
         self.assertNotIn("Alice", str(result))
         self.assertEqual(self.rcon.commands, ["list", "tps", "version", "plugins"])
+
+    def test_combined_diagnostics_retries_pending_paper_version_once(self):
+        rcon = FakeRcon(version_responses=[
+            "Checking version, please wait...",
+            "This server is running Paper version 1.21.11-133",
+        ])
+        delays = []
+        router = ReadOnlyToolRouter(gate=SafetyGate(), rcon=rcon, sleep=delays.append)
+
+        result = router.dispatch("server.diagnostics")
+
+        self.assertEqual(
+            result["data"]["version"]["response"],
+            "This server is running Paper version 1.21.11-133",
+        )
+        self.assertEqual(rcon.commands, ["list", "tps", "version", "version", "plugins"])
+        self.assertEqual(delays, [1.0])
+
+    def test_combined_diagnostics_bounds_pending_version_retries(self):
+        rcon = FakeRcon(version_responses=[
+            "Checking version, please wait...",
+            "Checking version, please wait...",
+            "Checking version, please wait...",
+        ])
+        delays = []
+        router = ReadOnlyToolRouter(gate=SafetyGate(), rcon=rcon, sleep=delays.append)
+
+        result = router.dispatch("server.diagnostics")
+
+        self.assertEqual(
+            result["data"]["version"]["response"],
+            "Checking version, please wait...",
+        )
+        self.assertEqual(rcon.commands, ["list", "tps", "version", "version", "version", "plugins"])
+        self.assertEqual(delays, [1.0, 1.0])
 
     def test_rcon_reads_use_only_fixed_commands(self):
         self.assertIn("20.0", self.router.dispatch("server.tps")["data"]["response"])
