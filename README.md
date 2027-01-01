@@ -128,7 +128,7 @@ StarsBoxPvp/
 
 ### 5) فحص SFTP الحي
 
-طبقة SFTP موجودة ومختبرة على loopback. بعد ضبط بصمة SSH وVariables وSecret الصحيحة، يمكن لـChatGPT طلب قراءة `logs/latest.log` مباشرة بتحديث `.github/trigger-gemini-readonly.txt` وجعل أول سطر `SFTP_LOG_DIAGNOSTICS_DIRECT`. النتيجة تعرض التصنيفات والأعداد وتحجب أسطر السجل التي قد تحتوي أسماء لاعبين أو IPs. لا يعني نجاح RCON أن SFTP مضبوط.
+طبقة SFTP موجودة ومختبرة على loopback، لكن محاولة التشغيل الحي [run #53184949477](https://github.com/alsobr48-sketch/StarsBoxPvp-Control2/actions/runs/53184949477) توقفت قبل الاتصال لأن إعدادات SFTP الخمسة فارغة في GitHub: `MC_SFTP_HOST`, `MC_SFTP_PORT`, `MC_SFTP_USERNAME`, `MC_SFTP_HOST_KEY_SHA256`, `MC_SFTP_PASSWORD`. أضفها إلى Variables/Secrets من لوحة الاستضافة وبصمة SSH الموثوقة، ثم يمكن لـChatGPT إعادة القراءة المباشرة. لا ترسل كلمة المرور أو البصمة في المحادثة.
 
 ---
 
