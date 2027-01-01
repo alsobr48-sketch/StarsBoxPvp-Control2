@@ -17,6 +17,7 @@ on:
           - server.tps
           - server.version
           - server.plugins
+          - server.diagnostics
           - server.latest_log_diagnostics
           - server.plugin_files
           - server.read_file
@@ -85,7 +86,7 @@ jobs:
       - name: Install pinned dependencies
         run: python -m pip install -r requirements-dev.txt
       - name: Run one RCON read-only operation
-        if: github.event.inputs.tool == 'server.players' || github.event.inputs.tool == 'server.tps' || github.event.inputs.tool == 'server.version' || github.event.inputs.tool == 'server.plugins'
+        if: github.event.inputs.tool == 'server.players' || github.event.inputs.tool == 'server.tps' || github.event.inputs.tool == 'server.version' || github.event.inputs.tool == 'server.plugins' || github.event.inputs.tool == 'server.diagnostics'
         env:
           MC_RCON_HOST: ${{ vars.MC_RCON_HOST }}
           MC_RCON_PORT: ${{ vars.MC_RCON_PORT }}
