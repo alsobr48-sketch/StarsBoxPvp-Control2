@@ -39,7 +39,7 @@ class GeminiReadOnlyAgentTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             key_path = os.path.join(directory, "gemini_api_key.txt")
             with open(key_path, "w", encoding="utf-8") as handle:
-                handle.write("file-based-test-key\\n")
+                handle.write("file-based-test-key")
             with patch.dict(os.environ, {"GEMINI_API_KEY_FILE": key_path}, clear=True):
                 agent = GeminiReadOnlyAgent(FakeRouter())
             self.assertEqual(agent._api_key, "file-based-test-key")
