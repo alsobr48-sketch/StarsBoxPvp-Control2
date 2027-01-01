@@ -1,4 +1,1 @@
-One-time request: run Gemini read-only diagnostics against StarsBoxPvp using configured RCON and SFTP clients. No write, reload, restart, or state-changing actions.
-Diagnostic rerun after workflow event-context fix.
-
-One-time rerun after YAML quoting fix.
+GEMINI_HEALTH_CHECK
