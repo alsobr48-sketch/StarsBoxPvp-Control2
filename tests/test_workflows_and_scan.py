@@ -128,6 +128,21 @@ class WorkflowContractTests(unittest.TestCase):
         self.assertIn("secrets.MC_RCON_PASSWORD", gemini_step)
         self.assertIn("secrets.MC_SFTP_PASSWORD", gemini_step)
 
+    def test_chatgpt_push_request_can_run_plugin_inventory_without_gemini(self):
+        text = read(".github/workflows/readonly-server-manual.yml")
+        self.assertIn("SFTP_PLUGIN_INVENTORY_DIRECT", text)
+        direct = text.split(
+            "- name: Run ChatGPT-triggered direct plugin storage inventory", 1
+        )[1].split("- name: Run ChatGPT-triggered combined full server diagnostic", 1)[0]
+        self.assertIn("secrets.MC_SFTP_PASSWORD", direct)
+        self.assertIn("steps.sftp_host_key_pin.outputs.sha256", direct)
+        self.assertIn("--tool server.plugin_inventory", direct)
+        self.assertNotIn("secrets.MC_RCON_PASSWORD", direct)
+        self.assertNotIn("GEMINI_API_KEY", direct)
+        self.assertEqual(
+            text.count("steps.chatgpt_request.outputs.mode != 'SFTP_PLUGIN_INVENTORY_DIRECT'"), 2
+        )
+
     def test_chatgpt_push_request_can_run_combined_full_diagnostics_without_gemini(self):
         text = read(".github/workflows/readonly-server-manual.yml")
         self.assertIn("FULL_SERVER_DIAGNOSTICS_DIRECT", text)

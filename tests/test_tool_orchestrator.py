@@ -226,10 +226,10 @@ class ReadOnlyRouterTests(unittest.TestCase):
         with patch.object(self.sftp, "list_directory", side_effect=lambda path: directories[path]):
             result = self.router.dispatch("server.plugin_inventory")
         data = result["data"]
-        self.assertEqual(data["files_scanned"], 3)
+        self.assertEqual(data["files_scanned"], 4)
         self.assertEqual(data["directories_scanned"], 2)
-        self.assertEqual(data["total_file_bytes"], 150)
-        self.assertEqual(data["files_by_extension"], {".db": 1, ".json": 1, ".yml": 1})
+        self.assertEqual(data["total_file_bytes"], 160)
+        self.assertEqual(data["files_by_extension"], {".db": 1, ".jar": 1, ".json": 1, ".yml": 1})
         self.assertEqual(data["symlinks_skipped"], 1)
         self.assertFalse(data["file_contents_read"])
         self.assertTrue(data["file_names_withheld"])
