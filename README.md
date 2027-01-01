@@ -120,7 +120,7 @@ StarsBoxPvp/
   
 يمكن لـChatGPT أيضًا بدء فحص RCON المباشر بتحديث الملف المخصص `.github/trigger-gemini-readonly.txt` مع أول سطر `RCON_DIAGNOSTICS_DIRECT`؛ لا يحتاج هذا المسار إلى طلب Gemini أو الضغط على Run workflow.
 
-**آخر فحص حي ناجح:** [Actions run #53179539209](https://github.com/alsobr48-sketch/StarsBoxPvp-Control2/actions/runs/53179539209). أعاد لاعبًا واحدًا، وTPS ‏20.0 في الفترات الثلاث، وPaper 1.21.11-133، و14 إضافة.
+**آخر فحص حي مباشر من ChatGPT:** [Actions run #53182768810](https://github.com/alsobr48-sketch/StarsBoxPvp-Control2/actions/runs/53182768810). أعاد لاعبًا واحدًا، وTPS ‏20.0 في الفترات الثلاث، وPaper 1.21.11-133، و14 إضافة. **CI:** [173 اختبارًا ناجحًا في run #53182768916](https://github.com/alsobr48-sketch/StarsBoxPvp-Control2/actions/runs/53182768916).
 
 ### 4) فحص TCP القديم (اختياري)
 
