@@ -126,9 +126,9 @@ StarsBoxPvp/
 
 **Phase 1 — Connectivity Test** و**Monitor — Manual connectivity check** يفحصان فتح المنفذ فقط. لا يصادقان عبر RCON ولا ينفذان أوامر؛ نجاحهما لا يغني عن `server.diagnostics`.
 
-### 5) حالة SFTP
+### 5) فحص SFTP الحي
 
-طبقة SFTP موجودة ومختبرة على loopback، لكن لا يوجد حتى الآن إثبات اتصال حي بحساب MCServerHost. لا تشغّلها قبل التأكد من بصمة SSH ووجود Variables وSecret الصحيحة. لا يعني نجاح RCON أن SFTP مضبوط.
+طبقة SFTP موجودة ومختبرة على loopback. بعد ضبط بصمة SSH وVariables وSecret الصحيحة، يمكن لـChatGPT طلب قراءة `logs/latest.log` مباشرة بتحديث `.github/trigger-gemini-readonly.txt` وجعل أول سطر `SFTP_LOG_DIAGNOSTICS_DIRECT`. النتيجة تعرض التصنيفات والأعداد وتحجب أسطر السجل التي قد تحتوي أسماء لاعبين أو IPs. لا يعني نجاح RCON أن SFTP مضبوط.
 
 ---
 
