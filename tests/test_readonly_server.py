@@ -43,6 +43,25 @@ class ReadOnlyServerConfigTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "GEMINI_API_KEY"):
                 readonly_server.run_question("What is the server TPS?")
 
+    def test_gemini_mode_ignores_disabled_service_without_its_password(self):
+        env = {"GEMINI_API_KEY": "fake-key", "MC_RCON_HOST": "unused.example",
+               "MC_RCON_PORT": "25575"}
+        with patch.dict(os.environ, env, clear=True):
+            with self.assertRaisesRegex(ValueError, "At least one read-only server connection"):
+                readonly_server.run_question("What is TPS?")
+
+    def test_gemini_mode_rejects_partial_rcon_when_password_is_present(self):
+        env = {"GEMINI_API_KEY": "fake-key", "MC_RCON_PASSWORD": "mock-password"}
+        with patch.dict(os.environ, env, clear=True):
+            with self.assertRaisesRegex(ValueError, "RCON configuration is incomplete"):
+                readonly_server.run_question("What is TPS?")
+
+    def test_gemini_mode_rejects_partial_sftp_when_password_is_present(self):
+        env = {"GEMINI_API_KEY": "fake-key", "MC_SFTP_PASSWORD": "mock-password"}
+        with patch.dict(os.environ, env, clear=True):
+            with self.assertRaisesRegex(ValueError, "SFTP configuration is incomplete"):
+                readonly_server.run_question("Diagnose the log.")
+
     def test_cli_requires_path_only_for_file_read(self):
         with self.assertRaises(SystemExit):
             readonly_server.main(["--tool", "server.read_file"])
