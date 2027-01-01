@@ -24,7 +24,7 @@
 - 14 إضافة محمّلة.
 - Gemini Function Calling على `gemini-3.8-flash` استدعى الأداة المجمّعة وأعاد النتائج.
 
-التشغيل الموثّق: [run #53179539209](https://github.com/alsobr48-sketch/StarsBoxPvp-Control2/actions/runs/53179539209).
+التشغيل الموثّق عبر Gemini: [run #53179539209](https://github.com/alsobr48-sketch/StarsBoxPvp-Control2/actions/runs/53179539209). إعادة تحقق مباشرة من ChatGPT دون Gemini: [run #53182768810](https://github.com/alsobr48-sketch/StarsBoxPvp-Control2/actions/runs/53182768810).
 
 ## المرحلة 2-SFTP — القراءة الحية عبر SFTP ⏳ غير متحققة
 
