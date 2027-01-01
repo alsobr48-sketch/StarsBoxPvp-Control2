@@ -44,3 +44,23 @@ Output is JSON and includes `mode: advisory-only` and an empty
 This integration is deliberately advisory-only. Live SFTP/RCON credentials,
 host-key fingerprints, workflow dispatch, and production actions remain
 separate operator-controlled phases.
+
+
+## Separate read-only function-calling mode
+
+The optional hosted assistant is implemented separately in `src/starsboxpvp/gemini_tools.py`.
+It can call only the read-only functions advertised by `ReadOnlyToolRouter`:
+
+- server status, online players, TPS, version, and loaded plugins (RCON);
+- redacted latest-log diagnostics, plugin JAR listing, and allowlisted text/config reads (SFTP).
+
+Every function request is validated by the router and `SafetyGate`. Unknown function names,
+unexpected arguments, unsupported file types, and write-like requests are rejected. The
+agent has no shell, arbitrary RCON, SFTP write, STAGE, or APPLY function. Tool rounds and
+the number of calls are bounded. API credentials are read from `GEMINI_API_KEY` and sent
+in the `x-goog-api-key` header.
+
+To use the manual Actions workflow, add a newly generated `GEMINI_API_KEY` as a repository
+Secret, optionally set `GEMINI_MODEL` as a Variable, and configure at least one service
+(RCON or SFTP). Select `ai.ask` and enter a natural-language question. No live request is
+made until the workflow is manually dispatched.
