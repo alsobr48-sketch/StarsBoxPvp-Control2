@@ -90,9 +90,11 @@ class SftpEntry:
     path: str
     size: int | None = None
     is_directory: bool | None = None
+    is_symlink: bool = False
 
     def to_dict(self) -> dict[str, object]:
-        return {"path": self.path, "size": self.size, "is_directory": self.is_directory}
+        return {"path": self.path, "size": self.size, "is_directory": self.is_directory,
+                "is_symlink": self.is_symlink}
 
 
 class SftpTransport(Protocol):
@@ -101,6 +103,7 @@ class SftpTransport(Protocol):
     def read_bytes(self, remote_relative_path: str, max_bytes: int) -> bytes: ...
     def list_dir(self, remote_relative_path: str) -> list[SftpEntry]: ...
     def stat(self, remote_relative_path: str) -> SftpEntry: ...
+    def lstat(self, remote_relative_path: str) -> SftpEntry: ...
     def write_bytes(self, remote_relative_path: str, data: bytes) -> None: ...
     def close(self) -> None: ...
 
@@ -155,8 +158,22 @@ class SftpReader:
                 self._sleep(self._backoff * (2**attempt))
                 attempt += 1
 
+    def _check_no_symlink_components(self, relative: PurePosixPath) -> None:
+        lstat = getattr(self._transport, "lstat", None)
+        if not callable(lstat):
+            raise SftpError("SFTP transport lacks required symlink inspection")
+        prefix = PurePosixPath()
+        for part in relative.parts:
+            prefix = prefix / part
+            entry = self._with_retry(lambda path=prefix.as_posix(): lstat(path))
+            if not isinstance(entry, SftpEntry):
+                raise SftpError("SFTP transport returned invalid path metadata")
+            if entry.is_symlink:
+                raise SftpError("symbolic links are not allowed in readable paths")
+
     def read_file(self, remote_path: str) -> bytes:
         relative = self._validate(remote_path)
+        self._check_no_symlink_components(relative)
         data = self._with_retry(
             lambda: self._transport.read_bytes(relative.as_posix(), self._max_file_bytes)
         )
@@ -174,6 +191,7 @@ class SftpReader:
 
     def list_directory(self, remote_path: str) -> list[SftpEntry]:
         relative = self._validate(remote_path)
+        self._check_no_symlink_components(relative)
         entries = self._with_retry(
             lambda: self._transport.list_dir(relative.as_posix())
         )
@@ -189,7 +207,8 @@ class SftpReader:
             if base_name in ("", ".", ".."):
                 continue
             sanitized.append(
-                SftpEntry(path=base_name, size=entry.size, is_directory=entry.is_directory)
+                SftpEntry(path=base_name, size=entry.size, is_directory=entry.is_directory,
+                          is_symlink=entry.is_symlink)
             )
         return sanitized
 
@@ -198,11 +217,12 @@ class SftpReader:
         return [
             entry
             for entry in entries
-            if entry.path.rsplit("/", 1)[-1].lower().endswith(".jar")
+            if not entry.is_symlink and entry.path.rsplit("/", 1)[-1].lower().endswith(".jar")
         ]
 
     def stat(self, remote_path: str) -> SftpEntry:
         relative = self._validate(remote_path)
+        self._check_no_symlink_components(relative)
         result = self._with_retry(
             lambda: self._transport.stat(relative.as_posix())
         )
