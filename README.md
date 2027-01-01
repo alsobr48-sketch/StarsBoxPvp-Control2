@@ -20,6 +20,7 @@
 | فحص وصول TCP لمنفذي SFTP/RCON (المرحلة الأولى + محرك مراقبة) | ✅ Workflow يدوي + مجدول معطّل افتراضيًا ببوابة مزدوجة |
 | تصنيف فشل الاتصال (DNS/رفض/مهلة/إعداد) + زمن استجابة + سجل محدود + كبت تنبيهات | ✅ |
 | تشخيص سجلات Minecraft مصنّفة (Java/Paper/Plugins/Geyser/Permissions/Config/Connection/Memory) | ✅ على ملفات يزوّدها المشغّل |
+| مخطط Gemini اختياري للنتائج (استشاري فقط، لا ينفّذ أوامر) | ✅ وحدة محلية مع تحقق الأدلة واختبارات Mock؛ يحتاج مفتاح API من المشغّل |
 | SFTP آمن: قارئ فقط + سياسة مسارات + تثبيت بصمة مضيف + Paramiko (loopback مختبَر) | ✅ محليًا — الكتابة مقفلة |
 | RCON بقائمة قراءة فقط: `list`, `tps`, `version`, `plugins` | ✅ على Mock محلي — الرفض قبل الشبكة |
 | نسخ احتياطي محلي بمانيفست SHA-256 وتحقق واستعادة لوجهة فارغة | ✅ محليًا |
@@ -46,6 +47,7 @@ StarsBoxPvp/
 │   ├── connectivity.py                 ← فحص TCP مصنّف + سجل محدود + كبت تنبيهات
 │   ├── monitor.py                      ← CLI المراقبة (يدوي/مجدول ببوابتين)
 │   ├── diagnostics.py                  ← تصنيف سجلات إلى تقارير منظمة
+│   ├── ai_agent.py                     ← تخطيط Gemini استشاري فقط، بلا أدوات تنفيذ
 │   ├── security_gate.py                ← READ / STAGE / APPLY(مقفل)
 │   ├── path_policy.py                  ← سياسة مسارات ومنع Traversal
 │   ├── sftp_client.py                  ← SFTP Reader + Writer مقفل + بصمة مضيف
@@ -120,6 +122,10 @@ python3 scripts/security_scan.py
 # تشخيص سجل
 PYTHONPATH=src python3 -m starsboxpvp.diagnostics /path/to/latest.log
 
+
+# خطة Gemini استشارية لسجل محلي (تحتاج GEMINI_API_KEY في البيئة)
+PYTHONPATH=src python3 -m starsboxpvp.ai_agent /path/to/latest.log
+
 # نسخ احتياطي محلي وتحقق واستعادة
 PYTHONPATH=src python3 -m starsboxpvp.backup_manager --root backups create /path/to/files --label before-change
 PYTHONPATH=src python3 -m starsboxpvp.backup_manager --root backups verify backups/<name>
@@ -146,6 +152,7 @@ PYTHONPATH=src python3 -m starsboxpvp.config_manager diff old.yml new.yml
 
 ## فهرس التوثيق
 
+- [`docs/GEMINI_PLANNER.md`](docs/GEMINI_PLANNER.md) — إعداد مخطط Gemini وحدود استخدامه الاستشاري
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — المعمارية وحدود الثقة
 - [`docs/SECURITY.md`](docs/SECURITY.md) — قواعد الأمان وبوابة الصلاحيات
 - [`docs/GITHUB_VARIABLES_AND_SECRETS.md`](docs/GITHUB_VARIABLES_AND_SECRETS.md) — كل متغير/سر وخطوات الإعداد
