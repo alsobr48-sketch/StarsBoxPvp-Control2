@@ -96,38 +96,16 @@ jobs:
             *) REQUEST_MODE="GEMINI_ASK" ;;
           esac
           echo "mode=$REQUEST_MODE" >> "$GITHUB_OUTPUT"
-      - name: Discover current SFTP SSH host key for one-run TOFU
-        id: sftp_host_key_tofu
-        if: github.event_name == 'push' && steps.chatgpt_request.outputs.mode == 'SFTP_LOG_DIAGNOSTICS_DIRECT'
-        env:
-          MC_SFTP_HOST: ${{ vars.MC_SFTP_HOST }}
-          MC_SFTP_PORT: ${{ vars.MC_SFTP_PORT }}
+      - name: Load pinned SFTP SSH host key fingerprint
+        id: sftp_host_key_pin
         run: |
           set -euo pipefail
-          python - <<'PY'
-          import base64
-          import hashlib
-          import os
-          import socket
-          import paramiko
-
-          host = os.environ["MC_SFTP_HOST"]
-          port = int(os.environ["MC_SFTP_PORT"])
-          sock = socket.create_connection((host, port), timeout=10)
-          transport = paramiko.Transport(sock)
-          try:
-              transport.start_client(timeout=10)
-              key = transport.get_remote_server_key()
-              fingerprint = "SHA256:" + base64.b64encode(
-                  hashlib.sha256(key.asbytes()).digest()
-              ).decode("ascii").rstrip("=")
-              print("SFTP_SSH_HOST_KEY_ALGORITHM=" + key.get_name())
-              print("SFTP_SSH_HOST_KEY_SHA256=" + fingerprint)
-              with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
-                  output.write("sha256=" + fingerprint + "\n")
-          finally:
-              transport.close()
-          PY
+          FINGERPRINT="$(tr -d '\r\n' < config/sftp_host_key_sha256.txt)"
+          if [[ ! "$FINGERPRINT" =~ ^SHA256:[A-Za-z0-9+/]{43}$ ]]; then
+            echo "Pinned SFTP SSH host key fingerprint is missing or invalid." >&2
+            exit 1
+          fi
+          printf 'sha256=%s\n' "$FINGERPRINT" >> "$GITHUB_OUTPUT"
       - name: Run ChatGPT-triggered direct RCON diagnostic
         if: github.event_name == 'push' && steps.chatgpt_request.outputs.mode == 'RCON_DIAGNOSTICS_DIRECT'
         env:
@@ -143,7 +121,7 @@ jobs:
           MC_SFTP_HOST: ${{ vars.MC_SFTP_HOST }}
           MC_SFTP_PORT: ${{ vars.MC_SFTP_PORT }}
           MC_SFTP_USERNAME: ${{ vars.MC_SFTP_USERNAME }}
-          MC_SFTP_HOST_KEY_SHA256: ${{ steps.sftp_host_key_tofu.outputs.sha256 }}
+          MC_SFTP_HOST_KEY_SHA256: ${{ steps.sftp_host_key_pin.outputs.sha256 }}
           MC_SFTP_PASSWORD: ${{ secrets.MC_SFTP_PASSWORD }}
         run: |
           set -euo pipefail
@@ -163,7 +141,7 @@ jobs:
           MC_SFTP_HOST: ${{ vars.MC_SFTP_HOST }}
           MC_SFTP_PORT: ${{ vars.MC_SFTP_PORT }}
           MC_SFTP_USERNAME: ${{ vars.MC_SFTP_USERNAME }}
-          MC_SFTP_HOST_KEY_SHA256: ${{ vars.MC_SFTP_HOST_KEY_SHA256 }}
+          MC_SFTP_HOST_KEY_SHA256: ${{ steps.sftp_host_key_pin.outputs.sha256 }}
           MC_SFTP_PASSWORD: ${{ secrets.MC_SFTP_PASSWORD }}
           SELECTED_PATH: ${{ github.event.inputs.path }}
         run: |
@@ -224,7 +202,7 @@ jobs:
           MC_SFTP_HOST: ${{ vars.MC_SFTP_HOST }}
           MC_SFTP_PORT: ${{ vars.MC_SFTP_PORT }}
           MC_SFTP_USERNAME: ${{ vars.MC_SFTP_USERNAME }}
-          MC_SFTP_HOST_KEY_SHA256: ${{ vars.MC_SFTP_HOST_KEY_SHA256 }}
+          MC_SFTP_HOST_KEY_SHA256: ${{ steps.sftp_host_key_pin.outputs.sha256 }}
           MC_SFTP_PASSWORD: ${{ secrets.MC_SFTP_PASSWORD }}
           GITHUB_EVENT_NAME: ${{ github.event_name }}
           MANUAL_QUESTION: "${{ github.event.inputs.question }}"
