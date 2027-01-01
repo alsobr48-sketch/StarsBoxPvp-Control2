@@ -54,13 +54,13 @@ token: "FLOODGATE_SECRET_456"
 """
         self.log = (
             "[Server thread/WARN]: [Geyser-Spigot] Bedrock handshake warning "
-            "for PrivatePlayer at 203.0.113.77\\n"
+            "for PrivatePlayer at 203.0.113.77\n"
             "java.lang.IllegalStateException: PrivatePlayer failed at 203.0.113.77 "
-            "token=LOG_SECRET_789\\n"
-            "\\tat com.example.starsbox.Listener.handle(Listener.java:55)\\n"
-            "\\tat org.bukkit.plugin.SimplePluginManager.callEvent(SimplePluginManager.java:1)\\n"
-            "Caused by: java.net.ConnectException: remote 203.0.113.77\\n"
-            "\\tat com.example.starsbox.Client.connect(Client.java:88)\\n"
+            "token=LOG_SECRET_789\n"
+            "\\tat com.example.starsbox.Listener.handle(Listener.java:55)\n"
+            "\\tat org.bukkit.plugin.SimplePluginManager.callEvent(SimplePluginManager.java:1)\n"
+            "Caused by: java.net.ConnectException: remote 203.0.113.77\n"
+            "\\tat com.example.starsbox.Client.connect(Client.java:88)\n"
         )
         self.reader = FakeSftpReader(
             files={
@@ -140,7 +140,7 @@ token: "FLOODGATE_SECRET_456"
     def test_invalid_yaml_returns_status_only(self):
         reader = FakeSftpReader(
             files={
-                "plugins/Geyser-Spigot/config.yml": "password: DO_NOT_PRINT\\n  broken: [",
+                "plugins/Geyser-Spigot/config.yml": "password: DO_NOT_PRINT\n  broken: [",
                 "plugins/floodgate/config.yml": self.floodgate_yaml,
             },
             log="",
