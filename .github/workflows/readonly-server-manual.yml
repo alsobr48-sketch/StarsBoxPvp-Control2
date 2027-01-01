@@ -109,6 +109,46 @@ jobs:
           else
             python -m starsboxpvp.readonly_server --tool "${{ github.event.inputs.tool }}"
           fi
+      - name: Check outbound Google API connectivity
+        if: github.event_name == 'push' || github.event.inputs.tool == 'ai.ask'
+        run: |
+          python - <<'PY'
+          import socket
+          import ssl
+          import sys
+
+          host = "generativelanguage.googleapis.com"
+          try:
+              socket.getaddrinfo(host, 443, type=socket.SOCK_STREAM)
+          except socket.gaierror:
+              print("GOOGLE_API_DNS_RESOLUTION_FAILED")
+              sys.exit(21)
+
+          try:
+              connection = socket.create_connection((host, 443), timeout=12)
+          except TimeoutError:
+              print("GOOGLE_API_TCP_CONNECT_TIMEOUT")
+              sys.exit(22)
+          except OSError as exc:
+              print(f"GOOGLE_API_TCP_CONNECT_FAILED:{type(exc).__name__}")
+              sys.exit(23)
+
+          try:
+              with connection:
+                  with ssl.create_default_context().wrap_socket(
+                      connection, server_hostname=host
+                  ) as secure:
+                      print(f"GOOGLE_API_TLS_REACHABLE:{secure.version()}")
+          except TimeoutError:
+              print("GOOGLE_API_TLS_HANDSHAKE_TIMEOUT")
+              sys.exit(24)
+          except ssl.SSLError:
+              print("GOOGLE_API_TLS_HANDSHAKE_FAILED")
+              sys.exit(25)
+          except OSError as exc:
+              print(f"GOOGLE_API_TLS_CONNECT_FAILED:{type(exc).__name__}")
+              sys.exit(26)
+          PY
       - name: Run Gemini read-only assistant
         if: github.event_name == 'push' || github.event.inputs.tool == 'ai.ask'
         env:
