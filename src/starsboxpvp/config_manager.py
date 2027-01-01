@@ -404,7 +404,11 @@ def rollback_stage(
     if not confirm:
         raise ConfigError("rollback requires explicit confirmation (--confirm)")
     stage_dir = Path(stage_dir)
+    if stage_dir.is_symlink():
+        raise ConfigError("stage directory must not be a symlink")
     manifest_path = stage_dir / "stage-manifest.json"
+    if manifest_path.is_symlink():
+        raise ConfigError("stage manifest must not be a symlink")
     try:
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
@@ -417,6 +421,8 @@ def rollback_stage(
         raise ConfigError("stage manifest staged_file is malformed")
     backup_path = stage_dir / "backups" / backup_name
     staged_path = stage_dir / "staged" / staged_name
+    if backup_path.is_symlink() or staged_path.is_symlink():
+        raise ConfigError("staged backup and proposal must not be symlinks")
     if Path(target_path).name != manifest.get("file_name"):
         raise ConfigError("rollback target file name does not match the staged change")
     if not backup_path.is_file() or not staged_path.is_file():
@@ -426,6 +432,8 @@ def rollback_stage(
     if sha256_file(staged_path) != manifest.get("staged_sha256"):
         raise ConfigError("staged file hash mismatch; rollback refused")
     target_path = Path(target_path)
+    if target_path.is_symlink():
+        raise ConfigError("rollback target must not be a symlink")
     if not target_path.is_file() or sha256_file(target_path) != manifest.get("staged_sha256"):
         raise ConfigError("rollback target has changed since staging; rollback refused")
     shutil.copy2(backup_path, target_path)
