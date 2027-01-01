@@ -73,9 +73,9 @@ StarsBoxPvp/
 
 ## الإعداد في GitHub (بسيط، بلا أوامر معقدة)
 
-### 1) ارفع الملفات إلى مستودعك ثم أضف المتغيرات
+### 1) أضف متغيرات الاتصال في GitHub
 
-من **Settings ← Secrets and variables ← Actions ← Variables ← New repository variable** أضِف:
+المشروع موجود بالفعل في المستودع والفرع main بعد دمج PR #1. من **Settings ← Secrets and variables ← Actions ← Variables ← New repository variable** أضِف:
 
 | المتغير | المصدر |
 |---|---|
@@ -161,7 +161,7 @@ PYTHONPATH=src python3 -m starsboxpvp.config_manager diff old.yml new.yml
 
 ## الخطوة التالية
 
-1. ارفع هذا المستودع إلى GitHub واضبط المتغيرات الأربعة.
+1. أضف متغيرات الاتصال الأربعة من لوحة MCServerHost إلى GitHub Variables.
 2. شغّل فحص الاتصال اليدوي واحصل على `✓` للمنفذين (أو للمنفذ المطلوب).
 3. راجِع النتيجة (آمنة للمشاركة) — عندها فقط تُفتح مرحلة المصادقة للقراءة فقط بموافقة منفصلة:
    بصمة مضيف مثبتة + أسرار + قراءة `latest.log` وأوامر RCON الأربعة الحية مرة واحدة تحت إشراف.
