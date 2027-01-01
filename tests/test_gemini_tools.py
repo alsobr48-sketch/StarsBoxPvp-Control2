@@ -45,6 +45,11 @@ class GeminiReadOnlyAgentTests(unittest.TestCase):
                 agent = GeminiReadOnlyAgent(FakeRouter())
             self.assertEqual(agent._api_key, "file-based-test-key")
 
+    def test_default_model_uses_supported_gemini_3_8_flash(self):
+        with patch.dict(os.environ, {}, clear=True):
+            agent = GeminiReadOnlyAgent(FakeRouter(), api_key="fake-key")
+        self.assertEqual(agent.model, "gemini-3.8-flash")
+
     def test_api_key_file_size_is_bounded(self):
         with tempfile.TemporaryDirectory() as directory:
             key_path = os.path.join(directory, "gemini_api_key.txt")
