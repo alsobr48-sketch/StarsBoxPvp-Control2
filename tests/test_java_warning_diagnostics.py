@@ -29,11 +29,11 @@ class JavaWarningDiagnosticsTests(unittest.TestCase):
     def test_attributes_warning_to_known_plugin_without_leaking_log_content(self):
         log = (
             "[Server thread/WARN]: Could not pass event PlayerJoinEvent to "
-            "StarsGuardAI v1.0.1\\n"
+            "StarsGuardAI v1.0.1\n"
             "java.lang.IllegalStateException: SensitivePlayer from 203.0.113.44 "
-            "token=PRIVATE_TOKEN_VALUE\\n"
-            "\\tat com.starsboxpvp.guard.PlayerJoinListener.onJoin(PlayerJoinListener.java:42)\\n"
-            "\\tat org.bukkit.plugin.SimplePluginManager.callEvent(SimplePluginManager.java:1)\\n"
+            "token=PRIVATE_TOKEN_VALUE\n"
+            "\tat com.starsboxpvp.guard.PlayerJoinListener.onJoin(PlayerJoinListener.java:42)\n"
+            "\tat org.bukkit.plugin.SimplePluginManager.callEvent(SimplePluginManager.java:1)\n"
         )
         reader = FakeSftpReader(
             log,
@@ -62,7 +62,7 @@ class JavaWarningDiagnosticsTests(unittest.TestCase):
 
     def test_generic_warning_without_plugin_is_not_misattributed(self):
         reader = FakeSftpReader(
-            "[Server thread/WARN]: Java exception occurred\\n",
+            "[Server thread/WARN]: Java exception occurred\n",
             [SftpEntry("Geyser-Spigot.jar", 10, False)],
         )
         result = diagnose_java_warnings(reader)
@@ -77,7 +77,7 @@ class JavaWarningDiagnosticsTests(unittest.TestCase):
 
     def test_non_java_warnings_are_not_returned(self):
         reader = FakeSftpReader(
-            "[Server thread/WARN]: Geyser handshake warning\\n",
+            "[Server thread/WARN]: Geyser handshake warning\n",
             [SftpEntry("Geyser-Spigot.jar", 10, False)],
         )
         result = diagnose_java_warnings(reader)
