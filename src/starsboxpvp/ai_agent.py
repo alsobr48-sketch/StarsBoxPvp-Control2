@@ -113,12 +113,23 @@ class GeminiPlanner:
                 "probable_cause": str(item.get("probable_cause", ""))[:500],
                 "suggested_fix": str(item.get("suggested_fix", ""))[:500],
                 "verification": str(item.get("verification", ""))[:300],
-                "count": max(1, min(int(item.get("count", 1)), 100000)),
+                "count": max(1, min(count, 100000)),
             })
 
+        try:
+            total_lines = int(diagnostic_report.get("total_lines", 0))
+        except (TypeError, ValueError, OverflowError):
+            raise GeminiError("Diagnostic report contains an invalid line count.") from None
+        level_counts = diagnostic_report.get("level_counts", {})
+        if not isinstance(level_counts, dict):
+            raise GeminiError("Diagnostic report level counts are invalid.")
+        safe_counts: dict[str, int] = {}
+        for key, value in list(level_counts.items())[:8]:
+            if isinstance(value, int) and not isinstance(value, bool):
+                safe_counts[str(key)[:16]] = max(0, min(value, 1000000))
         payload = {
-            "total_lines": max(0, min(int(diagnostic_report.get("total_lines", 0)), 1000000)),
-            "level_counts": diagnostic_report.get("level_counts", {}),
+            "total_lines": max(0, min(total_lines, 1000000)),
+            "level_counts": safe_counts,
             "findings": safe_findings,
         }
         user_text = (
@@ -151,7 +162,10 @@ class GeminiPlanner:
         )
         try:
             with urlopen(request, timeout=self.timeout) as response:
-                api_result = json.load(response)
+                raw_response = response.read(1_000_001)
+            if len(raw_response) > 1_000_000:
+                raise GeminiError("Gemini API response exceeds the 1 MiB safety limit.")
+            api_result = json.loads(raw_response)
         except HTTPError as exc:
             raise GeminiError(f"Gemini API request failed (HTTP {exc.code}).") from None
         except (URLError, TimeoutError, OSError):
