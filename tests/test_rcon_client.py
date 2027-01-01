@@ -3,6 +3,7 @@ import struct
 import sys
 import threading
 import unittest
+from unittest import mock
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
@@ -173,6 +174,35 @@ class RconClientLocalMockTests(unittest.TestCase):
         text = repr(self.client())
         self.assertNotIn(TEST_PASSWORD, text)
         self.assertNotIn("127.0.0.1", text)
+
+    def test_socket_initialization_failure_closes_unowned_socket(self):
+        fake_socket = mock.Mock()
+        fake_socket.settimeout.side_effect = OSError("hidden-endpoint.invalid:12345")
+        client = RconClient(
+            "hidden-endpoint.invalid", 12345, TEST_PASSWORD,
+            socket_factory=lambda *_args, **_kwargs: fake_socket,
+        )
+        with self.assertRaisesRegex(RconError, "socket initialization failed") as caught:
+            client.connect()
+        fake_socket.close.assert_called_once()
+        self.assertNotIn("hidden-endpoint.invalid", str(caught.exception))
+        self.assertNotIn("12345", str(caught.exception))
+
+    def test_close_releases_socket_stream_before_socket(self):
+        fake_socket = mock.Mock()
+        stream = unittest.mock.Mock()
+        fake_socket.makefile.return_value = stream
+        client = RconClient("example.invalid", 25575, TEST_PASSWORD)
+        client._sock = fake_socket
+        from starsboxpvp.rcon_client import _PacketReader
+        client._reader = _PacketReader(stream)
+
+        client.close()
+
+        stream.close.assert_called_once()
+        fake_socket.close.assert_called_once()
+        self.assertIsNone(client._sock)
+        self.assertIsNone(client._reader)
 
     def test_dns_failure_is_generic(self):
         def boom(addr, timeout):
