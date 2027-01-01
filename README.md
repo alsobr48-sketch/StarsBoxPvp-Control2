@@ -152,6 +152,7 @@ PYTHONPATH=src python3 -m starsboxpvp.config_manager diff old.yml new.yml
 
 ## فهرس التوثيق
 
+- [`docs/GEMINI_PLANNER.md`](docs/GEMINI_PLANNER.md) — إعداد مخطط Gemini وحدود استخدامه الاستشاري
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — المعمارية وحدود الثقة
 - [`docs/SECURITY.md`](docs/SECURITY.md) — قواعد الأمان وبوابة الصلاحيات
 - [`docs/GITHUB_VARIABLES_AND_SECRETS.md`](docs/GITHUB_VARIABLES_AND_SECRETS.md) — كل متغير/سر وخطوات الإعداد
