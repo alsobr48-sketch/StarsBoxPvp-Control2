@@ -1,4 +1,4 @@
-"""Paramiko-backed SFTP transport (future, approved phases only).
+"""Paramiko-backed SFTP transport for the explicitly invoked read-only workflow.
 
 Safety properties:
 - Refuses to connect unless a pinned host-key fingerprint and/or a
@@ -74,7 +74,7 @@ class ParamikoSftpTransport:
         return "ParamikoSftpTransport(host=<redacted>, username=<redacted>)"
 
     def connect(self) -> None:
-        """Open the SSH/SFTP session. Future approved phases only."""
+        """Open the SSH/SFTP session after explicit caller invocation."""
         try:
             import paramiko
         except ImportError as exc:  # pragma: no cover - exercised via CI deps
