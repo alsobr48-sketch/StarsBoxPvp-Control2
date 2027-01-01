@@ -68,6 +68,17 @@ class ReadOnlyServerConfigTests(unittest.TestCase):
         with self.assertRaises(SystemExit):
             readonly_server.main(["--tool", "server.tps", "--path", "server.properties"])
 
+    def test_combined_diagnostics_is_a_supported_cli_rcon_tool(self):
+        output = io.StringIO()
+        with patch.object(
+            readonly_server, "run_tool", return_value={"mode": "read-only", "data": {}}
+        ) as run_tool:
+            with contextlib.redirect_stdout(output):
+                result = readonly_server.main(["--tool", "server.diagnostics"])
+        self.assertEqual(result, 0)
+        run_tool.assert_called_once_with("server.diagnostics", None)
+        self.assertIn('"ok": true', output.getvalue())
+
     def test_cli_emits_json_result(self):
         output = io.StringIO()
         with patch.object(readonly_server, "run_tool", return_value={"mode": "read-only"}):
