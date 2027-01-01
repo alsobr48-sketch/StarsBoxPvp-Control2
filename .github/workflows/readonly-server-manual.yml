@@ -204,7 +204,7 @@ jobs:
               sys.exit(26)
           PY
       - name: Run Gemini read-only assistant
-        if: (github.event_name == 'push' && steps.chatgpt_request.outputs.mode != 'RCON_DIAGNOSTICS_DIRECT' && steps.chatgpt_request.outputs.mode != 'SFTP_LOG_DIAGNOSTICS_DIRECT') || github.event.inputs.tool == 'ai.ask'
+        if: (github.event_name == 'push' && steps.chatgpt_request.outputs.mode != 'RCON_DIAGNOSTICS_DIRECT' && steps.chatgpt_request.outputs.mode != 'SFTP_LOG_DIAGNOSTICS_DIRECT' && steps.chatgpt_request.outputs.mode != 'SFTP_BEDROCK_JAVA_DIAGNOSTICS_DIRECT') || github.event.inputs.tool == 'ai.ask'
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
