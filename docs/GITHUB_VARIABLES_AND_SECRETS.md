@@ -35,7 +35,7 @@
 4. افتح Actions ← `StarsBoxPvp — Manual read-only server tools` ← Run workflow.
 5. اختر أداة واحدة. `server.diagnostics` يجمع عدد اللاعبين فقط وTPS والإصدار والإضافات عبر RCON؛ استخدم `server.read_file` فقط لمسار نسبي ضمن allowlist.
 6. لاختيار `ai.ask`، أضف `GEMINI_API_KEY` وأسرار/Variables خدمة واحدة على الأقل (RCON أو SFTP)، ثم اكتب سؤالك.
-7. يوجد أيضًا push-trigger مخصص عند تحديث `.github/trigger-gemini-readonly.txt`؛ النص الموجود في الملف يُرسل إلى Gemini كسؤال قراءة فقط. `GEMINI_HEALTH_CHECK` وضع خاص لاختبار Gemini و`server.status` دون اتصال بالسيرفر. لا تستخدم هذا الملف لإرسال أسرار أو بيانات لاعبين.
+7. يوجد أيضًا push-trigger مخصص عند تحديث `.github/trigger-gemini-readonly.txt`: إذا كان أول سطر `RCON_DIAGNOSTICS_DIRECT` ينفّذ ChatGPT فحص RCON المجمّع مباشرة دون Gemini؛ وإذا كان `GEMINI_HEALTH_CHECK` يختبر Gemini دون السيرفر؛ وأي نص آخر يرسل كسؤال قراءة فقط إلى Gemini. لا تضع أسرارًا أو أسماء لاعبين في هذا الملف.
 
 ## متغيرات داخلية
 
