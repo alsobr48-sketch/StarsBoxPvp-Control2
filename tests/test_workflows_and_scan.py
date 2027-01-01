@@ -48,6 +48,21 @@ class WorkflowContractTests(unittest.TestCase):
         self.assertIn("starsboxpvp.monitor", text)
         self.assertNotIn("schedule:", text)
 
+    def test_all_workflow_actions_are_pinned_to_full_commit_shas(self):
+        import re
+
+        workflows = REPO / ".github" / "workflows"
+        for path in workflows.glob("*.yml"):
+            for line in path.read_text(encoding="utf-8").splitlines():
+                if "uses:" not in line:
+                    continue
+                action_ref = line.split("uses:", 1)[1].strip().split()[0]
+                self.assertRegex(
+                    action_ref,
+                    r"^[^@]+@[0-9a-f]{40}$",
+                    f"{path.name} uses a mutable or unpinned action reference: {action_ref}",
+                )
+
     def test_no_self_hosted_runner_anywhere(self):
         workflows = REPO / ".github" / "workflows"
         for path in workflows.glob("*.yml"):
