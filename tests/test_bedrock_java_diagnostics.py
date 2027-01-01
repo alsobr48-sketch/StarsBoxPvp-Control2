@@ -27,6 +27,12 @@ class FakeSftpReader:
             raise OSError("not found")
         return self.files[path]
 
+    def stat(self, path):
+        self.read_paths.append(("stat", path))
+        if path == "plugins/floodgate/key.pem":
+            return SftpEntry(path, size=2048, is_directory=False)
+        raise FileNotFoundError(path)
+
     def read_latest_log(self):
         self.read_paths.append(("read", "logs/latest.log"))
         return self.log
@@ -86,6 +92,8 @@ token: "FLOODGATE_SECRET_456"
         self.assertEqual(geyser["java_auth_type"], "floodgate")
         self.assertFalse(geyser["floodgate_key_file_explicitly_configured"])
         self.assertTrue(floodgate["key_file_configured"])
+        self.assertEqual(floodgate["key_file_metadata_status"], "present_regular_file")
+        self.assertEqual(floodgate["key_file_size_bytes"], 2048)
         self.assertTrue(floodgate["username_prefix_configured"])
         self.assertTrue(floodgate["replace_spaces"])
         rendered = str(result)
@@ -120,9 +128,50 @@ token: "FLOODGATE_SECRET_456"
                 ("list", "plugins"),
                 ("read", "plugins/Geyser-Spigot/config.yml"),
                 ("read", "plugins/floodgate/config.yml"),
+                ("stat", "plugins/floodgate/key.pem"),
                 ("read", "logs/latest.log"),
             ],
         )
+
+    def test_floodgate_key_file_metadata_does_not_read_key_contents(self):
+        result = diagnose_bedrock_java(self.reader)
+        self.assertEqual(
+            result["configurations"]["floodgate"]["key_file_metadata_status"],
+            "present_regular_file",
+        )
+        self.assertEqual(
+            result["configurations"]["floodgate"]["key_file_size_bytes"],
+            2048,
+        )
+        self.assertEqual(
+            self.reader.read_paths.count(("stat", "plugins/floodgate/key.pem")),
+            1,
+        )
+        self.assertNotIn("key.pem", str(result))
+
+    def test_missing_floodgate_key_file_is_reported_without_content_read(self):
+        class MissingKeyReader(FakeSftpReader):
+            def stat(self, path):
+                self.read_paths.append(("stat", path))
+                raise FileNotFoundError(path)
+
+        reader = MissingKeyReader(
+            files={
+                "plugins/Geyser-Spigot/config.yml": self.geyser_yaml,
+                "plugins/floodgate/config.yml": self.floodgate_yaml,
+            },
+            log="",
+            entries=[
+                SftpEntry("Geyser-Spigot", is_directory=True),
+                SftpEntry("floodgate", is_directory=True),
+            ],
+        )
+        result = diagnose_bedrock_java(reader)
+        self.assertEqual(
+            result["configurations"]["floodgate"]["key_file_metadata_status"],
+            "missing_or_unreadable",
+        )
+        self.assertNotIn("key.pem", str(result))
 
     def test_missing_config_directories_are_reported_without_raw_paths(self):
         reader = FakeSftpReader(files={}, log="", entries=[])
