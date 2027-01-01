@@ -13,7 +13,7 @@
 | `MC_RCON_HOST` | مضيف RCON من اللوحة |
 | `MC_RCON_PORT` | منفذ RCON من اللوحة |
 | `ENABLE_SCHEDULED_CHECKS` | اختياري؛ لا تضبطه إلى `true` إلا إذا أردت تفعيل فحوص TCP المجدولة |
-| `GEMINI_MODEL` | اختياري؛ معرّف نموذج Gemini، والافتراضي `gemini-2.5-flash` |
+| `GEMINI_MODEL` | اختياري؛ معرّف نموذج Gemini، والافتراضي `gemini-3.8-flash` |
 
 ## Secrets (سرية)
 
