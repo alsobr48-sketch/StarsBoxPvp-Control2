@@ -48,15 +48,15 @@ def _plugin_versions(installed: list[str], lines: list[str]) -> list[dict[str, A
     results: list[dict[str, Any]] = []
     for filename in installed:
         stem = filename
-        match = re.match(r"^(.+?)[-_](\\d+(?:\\.\\d+){1,3})(?:[-_].*)?$", stem)
+        match = re.match(r"^(.+?)[-_](\d+(?:\.\d+){1,3})(?:[-_].*)?$", stem)
         alias = match.group(1) if match else stem
         version = match.group(2) if match else None
         source = "jar_filename" if version else None
 
         if version is None:
             version_pattern = re.compile(
-                r"\\b" + re.escape(alias) +
-                r"\\b\\s+(?:version\\s*)?v?(\\d+(?:\\.\\d+){1,3}(?:[-+][A-Za-z0-9.-]+)?)",
+                r"\b" + re.escape(alias) +
+                r"\b\s+(?:version\s*)?v?(\d+(?:\.\d+){1,3}(?:[-+][A-Za-z0-9.-]+)?)",
                 re.IGNORECASE,
             )
             for line in lines:
