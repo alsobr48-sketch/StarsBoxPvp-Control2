@@ -21,9 +21,10 @@ from starsboxpvp.sftp_paramiko import ParamikoSftpTransport  # noqa: E402
 
 
 class FakeTransport:
-    def __init__(self, files=None, dirs=None, failures_before_success=0):
+    def __init__(self, files=None, dirs=None, failures_before_success=0, symlinks=None):
         self.files = files or {}
         self.dirs = dirs or {}
+        self.symlinks = set(symlinks or ())
         self.failures = failures_before_success
         self.calls = 0
 
@@ -44,6 +45,17 @@ class FakeTransport:
     def stat(self, path):
         self._maybe_fail()
         return SftpEntry(path=path, size=len(self.files.get(path, b"")), is_directory=False)
+
+    def lstat(self, path):
+        if path in self.symlinks:
+            return SftpEntry(path, is_symlink=True)
+        if path in self.files:
+            return SftpEntry(path, size=len(self.files[path]), is_directory=False)
+        if path in self.dirs or any(name.startswith(path.rstrip("/") + "/") for name in self.files):
+            return SftpEntry(path, is_directory=True)
+        if any(name.startswith(path.rstrip("/") + "/") for name in self.dirs):
+            return SftpEntry(path, is_directory=True)
+        raise FileNotFoundError(path)
 
     def write_bytes(self, path, data):
         self.files[path] = data
@@ -94,6 +106,27 @@ class PathPolicyTests(unittest.TestCase):
             with self.assertRaises(SftpError, msg=bad):
                 self.reader.read_file(bad)
 
+    def test_symlinked_file_and_parent_directory_are_rejected(self):
+        file_link = FakeTransport(
+            files={"logs/latest.log": b"secret"}, symlinks={"logs/latest.log"}
+        )
+        with self.assertRaisesRegex(SftpError, "symbolic links"):
+            reader_for(file_link).read_latest_log()
+
+        parent_link = FakeTransport(
+            files={"logs/latest.log": b"secret"}, symlinks={"logs"}
+        )
+        with self.assertRaisesRegex(SftpError, "symbolic links"):
+            reader_for(parent_link).read_latest_log()
+
+    def test_transport_without_lstat_fails_closed(self):
+        class NoLstatTransport:
+            def read_bytes(self, path, max_bytes):
+                return b"unsafe"
+
+        with self.assertRaisesRegex(SftpError, "lacks required symlink inspection"):
+            reader_for(NoLstatTransport()).read_file("logs/latest.log")
+
     def test_nul_byte_rejected(self):
         with self.assertRaises(SftpError):
             self.reader.read_file("logs/latest\x00.log")
@@ -131,6 +164,7 @@ class ReaderBehaviourTests(unittest.TestCase):
             SftpEntry("Beta.jar", 20, False),
             SftpEntry("notes.txt", 1, False),
             SftpEntry("subdir", None, True),
+            SftpEntry("linked.jar", 10, False, is_symlink=True),
         ]})
         reader = reader_for(transport)
         jars = reader.list_plugin_jars()
