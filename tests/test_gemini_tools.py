@@ -50,6 +50,7 @@ class GeminiReadOnlyAgentTests(unittest.TestCase):
             key_path = os.path.join(directory, "gemini_api_key.txt")
             with open(key_path, "w", encoding="utf-8") as handle:
                 handle.write("x" * 4097)
+            os.chmod(key_path, 0o600)
             with patch.dict(os.environ, {"GEMINI_API_KEY_FILE": key_path}, clear=True):
                 with self.assertRaisesRegex(GeminiToolError, "4 KiB"):
                     GeminiReadOnlyAgent(FakeRouter())
