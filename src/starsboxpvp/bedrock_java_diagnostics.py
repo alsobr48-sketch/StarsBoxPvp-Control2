@@ -86,8 +86,8 @@ def _key_file_metadata(
     relative = PurePosixPath(name)
     if (
         name in {".", ".."}
-        or "\\\\" in name
-        or "\\x00" in name
+        or "\\" in name
+        or "\x00" in name
         or relative.is_absolute()
         or len(relative.parts) != 1
         or any(part in {"", ".", ".."} for part in relative.parts)
