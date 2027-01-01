@@ -22,7 +22,7 @@
 | الاسم | الاستخدام |
 |---|---|
 | `MC_SFTP_PASSWORD` | كلمة مرور حساب SFTP لأدوات `server.latest_log_diagnostics` و`server.plugin_files` و`server.read_file` |
-| `MC_RCON_PASSWORD` | كلمة مرور RCON لأدوات `server.players` و`server.tps` و`server.version` و`server.plugins` وكذلك وضع Gemini إذا أردت إتاحة RCON له |
+| `MC_RCON_PASSWORD` | كلمة مرور RCON لأدوات `server.players` و`server.tps` و`server.version` و`server.plugins` و`server.diagnostics` وكذلك Gemini Function Calling |
 | `GEMINI_API_KEY` | مفتاح Google AI Studio لوضع `ai.ask` فقط؛ يحوّله Workflow إلى ملف مؤقت داخل Runner |
 
 أضفها من Settings ← Secrets and variables ← Actions ← Secrets. لا تضعها في Variables أو ملفات المستودع أو المحادثة. لا تُنشأ قيمة السر تلقائيًا؛ عند تشغيل `ai.ask` ينشئ Workflow ملفًا مؤقتًا في `$RUNNER_TEMP/gemini_api_key.txt` بصلاحية `600`، يقرأه البرنامج ثم يحذفه عند انتهاء الخطوة.
@@ -33,14 +33,14 @@
 2. لأدوات SFTP، احصل على بصمة SSH من قناة موثوقة، وتأكد منها قبل إضافتها.
 3. أضف Secret الخاص بالخدمة المختارة فقط.
 4. افتح Actions ← `StarsBoxPvp — Manual read-only server tools` ← Run workflow.
-5. اختر أداة واحدة. استخدم `server.read_file` فقط لمسار نسبي ضمن allowlist.
+5. اختر أداة واحدة. `server.diagnostics` يجمع عدد اللاعبين فقط وTPS والإصدار والإضافات عبر RCON؛ استخدم `server.read_file` فقط لمسار نسبي ضمن allowlist.
 6. لاختيار `ai.ask`، أضف `GEMINI_API_KEY` وأسرار/Variables خدمة واحدة على الأقل (RCON أو SFTP)، ثم اكتب سؤالك.
-7. يوجد أيضًا push-trigger مخصص عند تحديث `.github/trigger-gemini-readonly.txt`؛ محتوى `GEMINI_HEALTH_CHECK` يشغّل اختبار Gemini API واستدعاء `server.status` دون الاتصال بالسيرفر. أي نص آخر في الملف يُعامل كسؤال قراءة فقط إلى Gemini.
+7. يوجد أيضًا push-trigger مخصص عند تحديث `.github/trigger-gemini-readonly.txt`؛ النص الموجود في الملف يُرسل إلى Gemini كسؤال قراءة فقط. `GEMINI_HEALTH_CHECK` وضع خاص لاختبار Gemini و`server.status` دون اتصال بالسيرفر. لا تستخدم هذا الملف لإرسال أسرار أو بيانات لاعبين.
 
 ## متغيرات داخلية
 
 - `PYTHONPATH=src` يضبطه Workflow.
-- `SELECTED_TOOL` و`SELECTED_PATH` يملؤهما إدخال التشغيل.
+- `SELECTED_TOOL` و`SELECTED_PATH` يملؤهما إدخال التشغيل اليدوي.
 - `GH_TOKEN` يوفره GitHub مؤقتًا لتنزيل مصدر المستودع؛ لا يُطبع.
 
 ## قيود
