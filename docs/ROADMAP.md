@@ -15,14 +15,14 @@
 | الإضافات | 14 إضافة محمّلة |
 | Gemini Function Calling | **نجح حيًا** على `gemini-3.8-flash` واستدعى `diagnose_server` |
 | تشغيل ChatGPT عبر GitHub | **نجح**؛ يوجد مسار مباشر `RCON_DIAGNOSTICS_DIRECT` ينفذ `server.diagnostics` دون اعتماد على Gemini |
-| SFTP إلى MCServerHost | **لم يتصل**؛ محاولة [run #53184949477](https://github.com/alsobr48-sketch/StarsBoxPvp-Control2/actions/runs/53184949477) أثبتت أن جميع حقول SFTP الخمسة فارغة في GitHub Runner، فرفض الفحص المسبق قبل SSH |
+| SFTP إلى MCServerHost | **لم يتصل**؛ محاولة [run #53184949477](https://github.com/alsobr48-sketch/StarsBoxPvp-Control2/actions/runs/53184949477) أثبتت أن حقول SFTP الخمسة فارغة، فرفض الفحص المسبق قبل SSH. أضيف مسار مباشر وآمن، وينتظر الإعدادات |
 | النسخ الاحتياطي/إدارة الإضافات/الإعدادات | أدوات محلية واختبارات؛ لا تُنفّذ على السيرفر |
 | الكتابة وAPPLY والأوامر الإدارية | **مقفلة**؛ لا يوجد مسار إنتاجي للكتابة |
 
 ## تشغيلات مرجعية
 
 - آخر تشخيص RCON مباشر من ChatGPT (دون Gemini): [Actions run #53182768810](https://github.com/alsobr48-sketch/StarsBoxPvp-Control2/actions/runs/53182768810)
-- CI على نفس SHA الخاص بطلب التشخيص المباشر: **173 اختبارًا ناجحًا**، تجميع Python وتوافق الاعتماديات وYAML ومسح الأسرار كلها ناجحة: [run #53182768916](https://github.com/alsobr48-sketch/StarsBoxPvp-Control2/actions/runs/53182768916).
+- CI بعد إضافة فحص SFTP المباشر وحجب أدلة السجل: **176 اختبارًا ناجحًا**، وتجميع Python وتوافق الاعتماديات وYAML ومسح الأسرار كلها ناجحة: [run #53185188703](https://github.com/alsobr48-sketch/StarsBoxPvp-Control2/actions/runs/53185188703).
 
 ## الملفات والتعديلات
 
