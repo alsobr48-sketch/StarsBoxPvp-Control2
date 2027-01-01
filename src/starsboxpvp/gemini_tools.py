@@ -41,6 +41,7 @@ _FUNCTIONS = {
     "get_server_tps": ("server.tps", "Read current Paper TPS using the fixed RCON tps command."),
     "get_server_version": ("server.version", "Read the Paper server version using the fixed RCON version command."),
     "get_server_plugins": ("server.plugins", "Read the loaded plugin list using the fixed RCON plugins command."),
+    "diagnose_server": ("server.diagnostics", "Run one combined read-only server check: player count only, TPS, Paper/Minecraft version, and loaded plugins."),
     "diagnose_latest_log": ("server.latest_log_diagnostics", "Read latest.log and return redacted structured diagnostics."),
     "list_plugin_files": ("server.plugin_files", "List plugin JAR filenames and sizes; do not read binary JAR contents."),
     "read_server_text_file": ("server.read_file", "Read one allowlisted text/config file with size limit and secret redaction."),
@@ -92,7 +93,7 @@ class GeminiReadOnlyAgent:
         api_key: str | None = None,
         model: str | None = None,
         *,
-        timeout: float = 90.0,
+        timeout: float = 120.0,
         opener: Callable[..., Any] = urlopen,
     ) -> None:
         self._router = router
