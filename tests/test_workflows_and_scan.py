@@ -85,7 +85,7 @@ class WorkflowContractTests(unittest.TestCase):
         text = read(".github/workflows/readonly-server-manual.yml")
         self.assertIn("workflow_dispatch:", text)
         self.assertIn("contents: read", text)
-        self.assertIn("timeout-minutes: 5", text)
+        self.assertIn("timeout-minutes: 8", text)
         self.assertIn("server.latest_log_diagnostics", text)
         self.assertIn("server.read_file", text)
         self.assertNotIn("shell.exec", text)
