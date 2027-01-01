@@ -61,8 +61,8 @@ def _load_api_key(api_key: str | None) -> str:
         try:
             with os.fdopen(descriptor, "rb") as handle:
                 metadata = os.fstat(handle.fileno())
-                if not stat.S_ISREG(metadata.st_mode) or metadata.st_size > 4096:
-                    raise GeminiToolError("GEMINI_API_KEY_FILE must be a regular file no larger than 4 KiB.")
+                if not stat.S_ISREG(metadata.st_mode) or metadata.st_size > 4096 or (stat.S_IMODE(metadata.st_mode) & 0o077):
+                    raise GeminiToolError("GEMINI_API_KEY_FILE must be a private regular file with permissions 600 or stricter and no larger than 4 KiB.")
                 raw = handle.read(4097)
         except GeminiToolError:
             raise
