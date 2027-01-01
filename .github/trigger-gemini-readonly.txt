@@ -1,3 +1,2 @@
-Call the diagnose_server function exactly once. It gathers the online player count only (never names or UUIDs), TPS, Minecraft/Paper version, and loaded plugin list using the fixed read-only RCON allowlist. Summarize the actual returned values in Arabic. Do not call any other function. Do not write files, modify configuration, restart, reload, or issue administrative commands.
-RETRY_AFTER_BOUNDED_503_BACKOFF_AND_CI_SUCCESS=53178558554
-RUN_AFTER_DIRECT_DIAGNOSTIC_RETURN=1
+RCON_DIAGNOSTICS_DIRECT
+طلب فحص مباشر من ChatGPT: استخدم فقط أمر التشخيص المجمّع للقراءة server.diagnostics، وأعد عدد اللاعبين فقط دون أسماء، وTPS، وإصدار Paper/Minecraft، والإضافات. لا تستدعِ Gemini، ولا تعدّل أي ملف أو إعداد، ولا تنفّذ أوامر إدارية أو إعادة تشغيل.
