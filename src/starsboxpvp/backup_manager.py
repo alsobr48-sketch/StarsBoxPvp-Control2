@@ -181,7 +181,11 @@ class BackupManager:
 
     # -- verification ---------------------------------------------------
     def _load_manifest(self, backup_dir: Path) -> dict[str, object]:
+        if backup_dir.is_symlink():
+            raise IntegrityError("backup directory must not be a symlink")
         manifest_path = backup_dir / MANIFEST_NAME
+        if manifest_path.is_symlink():
+            raise IntegrityError("backup manifest must not be a symlink")
         if not manifest_path.is_file():
             raise IntegrityError("backup manifest is missing")
         try:
@@ -220,11 +224,18 @@ class BackupManager:
         backup_dir = Path(backup)
         manifest = self._load_manifest(backup_dir)
         entries = manifest["entries"]  # type: ignore[assignment]
+        files_root = backup_dir / FILES_DIR
+        if files_root.is_symlink():
+            raise IntegrityError("backup files directory must not be a symlink")
         issues: list[str] = []
         checked = 0
         for entry in entries:  # type: ignore[union-attr]
             rel = entry["path"]
-            stored = backup_dir / FILES_DIR / Path(*rel.split("/"))
+            stored = files_root
+            for part in rel.split("/"):
+                stored = stored / part
+                if stored.is_symlink():
+                    raise IntegrityError("backup contains a symlinked file or directory")
             checked += 1
             if not stored.is_file():
                 issues.append(f"missing: {rel}")
@@ -269,6 +280,8 @@ class BackupManager:
             )
         manifest = self._load_manifest(backup_dir)
         destination = Path(destination)
+        if destination.is_symlink():
+            raise RestoreGateError("destination must not be a symlink")
         if destination.exists() and not destination.is_dir():
             raise RestoreGateError("destination exists and is not a directory; refusing to proceed")
         if destination.exists() and any(destination.iterdir()):
@@ -277,6 +290,8 @@ class BackupManager:
                 "Choose a new empty destination."
             )
         destination.mkdir(parents=True, exist_ok=True)
+        if destination.is_symlink():
+            raise RestoreGateError("destination became a symlink; refusing to proceed")
         dest_root = destination.resolve()
 
         for rel_dir in manifest.get("directories", []):  # type: ignore[union-attr]
@@ -294,7 +309,11 @@ class BackupManager:
             if not target.is_relative_to(dest_root):
                 raise IntegrityError("restore path escapes the destination")
             target.parent.mkdir(parents=True, exist_ok=True)
-            stored = backup_dir / FILES_DIR / Path(*rel.split("/"))
+            stored = backup_dir / FILES_DIR
+            for part in rel.split("/"):
+                stored = stored / part
+                if stored.is_symlink():
+                    raise IntegrityError("backup contains a symlinked file or directory")
             shutil.copy2(stored, target)
             if sha256_file(target) != entry["sha256"]:
                 raise IntegrityError("restored file failed post-copy hash verification")
