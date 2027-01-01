@@ -30,6 +30,13 @@ class FakeSftpTransport:
     def list_dir(self, path):
         return [SftpEntry("Test.jar", 10, False), SftpEntry("readme.txt", 2, False)]
 
+    def lstat(self, path):
+        if path in ("logs", "plugins"):
+            return SftpEntry(path, is_directory=True)
+        if path in ("logs/latest.log", "server.properties"):
+            return SftpEntry(path, size=10, is_directory=False)
+        raise FileNotFoundError(path)
+
     def stat(self, path):
         return SftpEntry(path, 10, False)
 
