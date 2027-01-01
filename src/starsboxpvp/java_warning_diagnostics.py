@@ -21,7 +21,7 @@ _EXCEPTION_RE = re.compile(
     r"(?<![A-Za-z0-9_$])((?:[A-Za-z_$][A-Za-z0-9_$]*\.)*[A-Za-z_$][A-Za-z0-9_$]*(?:Exception|Error|Throwable))(?=[:\s]|$)",
     re.IGNORECASE,
 )
-_JAVA_CLASS_RE = re.compile(r"\\bjava\\.(?:lang|util)\\.[A-Za-z_$][A-Za-z0-9_.$]*")
+_JAVA_CLASS_RE = re.compile(r"\bjava\.(?:lang|util)\.[A-Za-z_$][A-Za-z0-9_.$]*")
 _EVENT_RE = re.compile(r"Could not pass event ([A-Za-z0-9_.$]+) to ", re.IGNORECASE)
 _TASK_RE = re.compile(r"Task #\d+ for ([A-Za-z0-9_.-]+) v", re.IGNORECASE)
 _PLUGIN_FAILURE_RE = re.compile(
@@ -166,7 +166,7 @@ def diagnose_java_warnings(sftp: SftpReader) -> dict[str, Any]:
 
     type_references: list[dict[str, Any]] = []
     for number, line in enumerate(lines, start=1):
-        level_match = re.search(r"\\b(ERROR|SEVERE|WARN(?:ING)?|WARNING)\\b", line, re.IGNORECASE)
+        level_match = re.search(r"\b(ERROR|SEVERE|WARN(?:ING)?|WARNING)\b", line, re.IGNORECASE)
         if not level_match or not _JAVA_CLASS_RE.search(line):
             continue
         if _EXCEPTION_RE.search(line) or "caused by:" in line.casefold():
