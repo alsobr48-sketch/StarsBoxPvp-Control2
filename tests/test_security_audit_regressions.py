@@ -130,6 +130,11 @@ class SftpSanitizationAuditTests(unittest.TestCase):
                     SftpEntry("Good.jar", 2, False),
                 ]
 
+            def lstat(self, path):
+                if path in ("plugins", "logs"):
+                    return SftpEntry(path, is_directory=True)
+                return SftpEntry(path, 1, False)
+
             def stat(self, path):
                 return SftpEntry("../../etc/passwd", 1, False)
 
