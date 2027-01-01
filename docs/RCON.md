@@ -38,7 +38,7 @@ Source RCON (بنفس بروتوكول Minecraft): كل حزمة
 الرفض يتم في `validate_command` قبل فتح الاتصال، فلا يصل أي أمر خطير إلى الخادم أصلًا —
 وتثبت الاختبارات ذلك بعدّ الحزم الواصلة للمحاكي.
 
-## الاستخدام المستقبلي (مرحلة موافق عليها فقط)
+## الاستخدام عبر Workflow القراءة الحية اليدوي
 
 ```python
 from starsboxpvp.rcon_client import execute_readonly_command
