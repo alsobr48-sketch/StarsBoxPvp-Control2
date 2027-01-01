@@ -38,6 +38,21 @@ class ReadOnlyServerConfigTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "MC_SFTP_USERNAME"):
                 readonly_server.run_tool("server.latest_log_diagnostics")
 
+    def test_sftp_preflight_reports_missing_setting_names_without_values(self):
+        output = io.StringIO()
+        with patch.dict(os.environ, {}, clear=True):
+            with contextlib.redirect_stderr(output):
+                result = readonly_server.main(["--tool", "server.latest_log_diagnostics"])
+
+        self.assertEqual(result, 2)
+        for name in (
+            "MC_SFTP_HOST", "MC_SFTP_PORT", "MC_SFTP_USERNAME",
+            "MC_SFTP_HOST_KEY_SHA256", "MC_SFTP_PASSWORD",
+        ):
+            self.assertIn(name, output.getvalue())
+        self.assertNotIn("password=", output.getvalue())
+        self.assertNotIn("example.invalid", output.getvalue())
+
     def test_ai_question_requires_gemini_key_before_server_connections(self):
         with patch.dict(os.environ, {}, clear=True):
             with self.assertRaisesRegex(ValueError, "GEMINI_API_KEY"):
