@@ -87,6 +87,26 @@ class GeminiToolError(RuntimeError):
     """Safe Gemini tool-calling error without credential or response-body leakage."""
 
 
+def _format_combined_diagnostic(data: dict[str, Any]) -> str:
+    """Render one successful combined RCON diagnostic without a second model round."""
+    players = data.get("players") if isinstance(data.get("players"), dict) else {}
+    count = players.get("online_player_count")
+    count_text = str(count) if isinstance(count, int) else "تعذّر استخراج العدد"
+    tps = data.get("tps") if isinstance(data.get("tps"), dict) else {}
+    version = data.get("version") if isinstance(data.get("version"), dict) else {}
+    plugins = data.get("plugins") if isinstance(data.get("plugins"), dict) else {}
+    tps_text = str(tps.get("response", "لم تتوفر قراءة TPS"))
+    version_text = str(version.get("response", "لم تتوفر قراءة الإصدار"))
+    plugins_text = str(plugins.get("response", "لم تتوفر قائمة الإضافات"))
+    return "\\n".join([
+        "اكتمل فحص StarsBoxPvp عبر RCON بأدوات القراءة فقط.",
+        f"عدد اللاعبين المتصلين: {count_text} (دون عرض الأسماء).",
+        f"TPS: {tps_text}",
+        f"الإصدار: {version_text}",
+        f"الإضافات: {plugins_text}",
+    ])
+
+
 class GeminiReadOnlyAgent:
     """Ask Gemini to use a fixed set of read-only tools and summarize results."""
 
@@ -252,6 +272,23 @@ class GeminiReadOnlyAgent:
                     "function": function_name if isinstance(function_name, str) else "<invalid>",
                     "ok": bool(result.get("ok")),
                 })
+                # A combined server diagnostic already contains every requested
+                # fact. Return it immediately instead of waiting for a second
+                # Gemini generation call that can time out under provider load.
+                if function_name == "diagnose_server" and result.get("ok"):
+                    diagnostic_data = result.get("result", {}).get("data", {})
+                    if not isinstance(diagnostic_data, dict):
+                        diagnostic_data = {}
+                    return {
+                        "provider": "google-gemini",
+                        "model": self.model,
+                        "mode": "read-only",
+                        "answer": _format_combined_diagnostic(diagnostic_data),
+                        "diagnostics": diagnostic_data,
+                        "tool_calls": calls_made,
+                        "executed_actions": [],
+                        "summary_source": "combined_read_only_tool",
+                    }
                 contents.append({
                     "role": "user",
                     "parts": [{
