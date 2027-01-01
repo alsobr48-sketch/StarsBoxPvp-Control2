@@ -75,6 +75,7 @@ def run_tool(tool: str, path: str | None = None) -> dict[str, object]:
 
 def run_question(question: str) -> dict[str, object]:
     """Run Gemini with only whichever read-only service clients are configured."""
+    gemini_key = _required("GEMINI_API_KEY")
     rcon = None
     sftp_transport = None
     try:
@@ -104,7 +105,7 @@ def run_question(question: str) -> dict[str, object]:
         if rcon is None and sftp_reader is None:
             raise ValueError("At least one read-only server connection must be configured.")
         router = ReadOnlyToolRouter(gate=SafetyGate.from_env(), rcon=rcon, sftp=sftp_reader)
-        agent = GeminiReadOnlyAgent(router)
+        agent = GeminiReadOnlyAgent(router, api_key=gemini_key)
         return agent.ask(question)
     finally:
         if rcon is not None:
