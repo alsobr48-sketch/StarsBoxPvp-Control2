@@ -18,7 +18,7 @@ _FRAME_RE = re.compile(
     r"^\s*at\s+(?:[A-Za-z0-9_.-]+/)?([A-Za-z_$][A-Za-z0-9_.$]*)\.([A-Za-z_$][A-Za-z0-9_$<>]*)\("
 )
 _EXCEPTION_RE = re.compile(
-    r"(?<![A-Za-z0-9_$])((?:[A-Za-z_$][A-Za-z0-9_$]*\.)*[A-Za-z_$][A-Za-z0-9_$]*(?:Exception|Error|Throwable))(?=[:\s]|$)",
+    r"(?<![A-Za-z0-9_$])((?:[A-Za-z_$][A-Za-z0-9_$]*\.)*[A-Za-z_$][A-Za-z0-9_$]*(?:Exception|Error|Throwable)|Exception|Error|Throwable)(?=[:\s]|$)",
     re.IGNORECASE,
 )
 _JAVA_CLASS_RE = re.compile(r"\bjava\.(?:lang|util)\.[A-Za-z_$][A-Za-z0-9_.$]*")
