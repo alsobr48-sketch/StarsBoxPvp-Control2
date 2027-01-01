@@ -1,0 +1,32 @@
+# Secrets and local configuration — never commit real values
+.env
+.env.*
+!.env.example
+secrets/
+credentials.*
+
+# Real Minecraft server files can contain passwords (e.g. rcon.password)
+# and must never be committed accidentally.
+server.properties
+
+# Logs
+*.log
+logs/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+
+# Local generated outputs (never commit runtime data)
+backups/
+config-stage/
+staging/
+reports/diagnostic-*.md
+reports/diagnostic-*.json
+.tmp-phase1-summary.md

@@ -1,0 +1,19 @@
+{
+  "$comment": "Template only. Versions are intentionally null: fill them from a real local inventory of your jars (never guess), then save your copy outside version control or commit only after review. Names below are the operator-known plugin list supplied for StarsBoxPvp; presence on the server was NOT verified by this template.",
+  "plugins": {
+    "AuthMe": { "version": null, "required": true },
+    "FloodPass": { "version": null, "required": false },
+    "Geyser-Spigot": { "version": null, "required": true },
+    "GrimAC": { "version": null, "required": false },
+    "LuckPerms": { "version": null, "required": true },
+    "StarsBoxPvp": { "version": null, "required": true },
+    "StarsGuardAI": { "version": null, "required": false },
+    "ViaBackwards": { "version": null, "required": false },
+    "ViaRewind": { "version": null, "required": false },
+    "ViaVersion": { "version": null, "required": false },
+    "WorldEdit": { "version": null, "required": false },
+    "WorldGuard": { "version": null, "required": false },
+    "floodgate": { "version": null, "required": true },
+    "packetevents": { "version": null, "required": false }
+  }
+}

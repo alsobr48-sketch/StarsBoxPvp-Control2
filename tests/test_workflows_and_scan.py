@@ -1,0 +1,104 @@
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+
+REPO = Path(__file__).resolve().parents[1]
+
+
+def read(rel):
+    return (REPO / rel).read_text(encoding="utf-8")
+
+
+class WorkflowContractTests(unittest.TestCase):
+    def test_phase1_workflow_preserved_and_manual_only(self):
+        text = read(".github/workflows/phase1-connectivity-test.yml")
+        self.assertIn("workflow_dispatch", text)
+        self.assertIn("runs-on: ubuntu-latest", text)
+        self.assertIn("contents: read", text)
+        self.assertNotIn("secrets.", text)
+        self.assertNotIn("schedule:", text)
+        for var in ("MC_SFTP_HOST", "MC_SFTP_PORT", "MC_RCON_HOST", "MC_RCON_PORT"):
+            self.assertIn(f"vars.{var}", text)
+
+    def test_ci_workflow(self):
+        text = read(".github/workflows/ci.yml")
+        for needle in ("push:", "pull_request", "contents: read", "timeout-minutes",
+                       "unittest discover", "security_scan.py", "validate_yaml.py"):
+            self.assertIn(needle, text)
+        self.assertNotIn("secrets.", text)
+
+    def test_scheduled_monitor_is_gated_off_by_default(self):
+        text = read(".github/workflows/monitor-scheduled.yml")
+        self.assertIn('cron: "*/5 * * * *"', text)
+        self.assertIn("ENABLE_SCHEDULED_CHECKS", text)
+        self.assertIn("actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9", text)
+        self.assertIn("path: logs/", text)
+        self.assertIn("starsboxpvp-monitor-state-${{ github.ref_name }}-", text)
+        self.assertIn("steps.gate.outputs.enabled == 'true'", text)
+        self.assertIn("--scheduled", text)
+        self.assertNotIn("secrets.", text)
+        env_example = read(".env.example")
+        self.assertIn("ENABLE_SCHEDULED_CHECKS=false", env_example)
+
+    def test_manual_monitor_workflow(self):
+        text = read(".github/workflows/monitor-manual.yml")
+        self.assertIn("workflow_dispatch", text)
+        self.assertIn("starsboxpvp.monitor", text)
+        self.assertNotIn("schedule:", text)
+
+    def test_all_workflow_actions_are_pinned_to_full_commit_shas(self):
+        import re
+
+        workflows = REPO / ".github" / "workflows"
+        for path in workflows.glob("*.yml"):
+            for line in path.read_text(encoding="utf-8").splitlines():
+                if "uses:" not in line:
+                    continue
+                action_ref = line.split("uses:", 1)[1].strip().split()[0]
+                self.assertRegex(
+                    action_ref,
+                    r"^[^@]+@[0-9a-f]{40}$",
+                    f"{path.name} uses a mutable or unpinned action reference: {action_ref}",
+                )
+
+    def test_no_self_hosted_runner_anywhere(self):
+        workflows = REPO / ".github" / "workflows"
+        for path in workflows.glob("*.yml"):
+            for line in path.read_text(encoding="utf-8").splitlines():
+                stripped = line.strip().lower()
+                if stripped.startswith("runs-on:"):
+                    self.assertNotIn("self-hosted", stripped, path.name)
+                    self.assertIn("ubuntu-latest", stripped, path.name)
+
+    def test_all_workflows_least_privilege_and_timeouts(self):
+        workflows = REPO / ".github" / "workflows"
+        for path in sorted(workflows.glob("*.yml")):
+            text = path.read_text(encoding="utf-8")
+            self.assertIn("contents: read", text, path.name)
+            self.assertIn("timeout-minutes:", text, path.name)
+            self.assertIn("concurrency:", text, path.name)
+
+    def test_yaml_workflows_parse_when_pyyaml_available(self):
+        try:
+            import yaml
+        except ImportError:
+            self.skipTest("PyYAML not installed")
+        for path in sorted((REPO / ".github" / "workflows").glob("*.yml")):
+            parsed = yaml.safe_load(path.read_text(encoding="utf-8"))
+            self.assertIsInstance(parsed, dict, path.name)
+            self.assertIn("jobs", parsed, path.name)
+
+
+class SecretScanTests(unittest.TestCase):
+    def test_repository_has_no_high_confidence_secrets(self):
+        sys.path.insert(0, str(REPO / "scripts"))
+        import security_scan  # noqa: WPS433 - local script import
+
+        findings = security_scan.scan(REPO)
+        self.assertEqual(findings, [])
+
+
+if __name__ == "__main__":
+    unittest.main()
