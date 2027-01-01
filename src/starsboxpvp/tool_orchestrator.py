@@ -57,7 +57,8 @@ class ReadOnlyToolRouter:
             available.extend(["server.players", "server.tps", "server.version", "server.plugins", "server.diagnostics"])
         if self._sftp is not None:
             available.extend(["server.latest_log_diagnostics",
-                              "server.plugin_files", "server.read_file"])
+                              "server.plugin_files", "server.read_file",
+                              "server.bedrock_java_diagnostics"])
         return tuple(available)
 
     def dispatch(self, tool: str, arguments: dict[str, Any] | None = None) -> dict[str, Any]:
@@ -130,6 +131,15 @@ class ReadOnlyToolRouter:
                     "count_parsed": count is not None,
                 }).to_dict()
             return ToolResult(tool, {"response": response}).to_dict()
+
+        if tool == "server.bedrock_java_diagnostics":
+            if args:
+                raise ToolDispatchError("this tool accepts no arguments")
+            if self._sftp is None:
+                raise ToolDispatchError("SFTP reader is not configured")
+            self._require_read("diagnose")
+            from .bedrock_java_diagnostics import diagnose_bedrock_java
+            return ToolResult(tool, diagnose_bedrock_java(self._sftp)).to_dict()
 
         if tool not in {"server.latest_log_diagnostics", "server.plugin_files", "server.read_file"}:
             raise ToolDispatchError("tool is not on the read-only allowlist")
