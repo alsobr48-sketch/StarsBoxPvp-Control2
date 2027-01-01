@@ -97,6 +97,7 @@ class WorkflowContractTests(unittest.TestCase):
         self.assertIn("timeout-minutes: 8", text)
         self.assertIn("server.latest_log_diagnostics", text)
         self.assertIn("server.bedrock_java_diagnostics", text)
+        self.assertIn("server.java_warning_diagnostics", text)
         self.assertIn("server.read_file", text)
         self.assertIn("server.diagnostics", text)
         self.assertNotIn("shell.exec", text)
@@ -156,6 +157,22 @@ class WorkflowContractTests(unittest.TestCase):
         self.assertNotIn("GEMINI_API_KEY", direct)
         self.assertEqual(
             text.count("steps.chatgpt_request.outputs.mode != 'SFTP_BEDROCK_JAVA_DIAGNOSTICS_DIRECT'"),
+            2,
+        )
+
+    def test_chatgpt_push_request_can_run_java_warning_diagnostics_without_gemini(self):
+        text = read(".github/workflows/readonly-server-manual.yml")
+        self.assertIn("SFTP_JAVA_WARNING_DIAGNOSTICS_DIRECT", text)
+        direct = text.split(
+            "- name: Run ChatGPT-triggered Java warning attribution", 1
+        )[1].split("- name: Run one RCON read-only operation", 1)[0]
+        self.assertIn("secrets.MC_SFTP_PASSWORD", direct)
+        self.assertIn("steps.sftp_host_key_pin.outputs.sha256", direct)
+        self.assertIn("--tool server.java_warning_diagnostics", direct)
+        self.assertNotIn("secrets.MC_RCON_PASSWORD", direct)
+        self.assertNotIn("GEMINI_API_KEY", direct)
+        self.assertEqual(
+            text.count("steps.chatgpt_request.outputs.mode != 'SFTP_JAVA_WARNING_DIAGNOSTICS_DIRECT'"),
             2,
         )
 
