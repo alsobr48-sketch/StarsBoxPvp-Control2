@@ -27,6 +27,7 @@ jobs:
         env:
           GH_TOKEN: "${{ github.token }}"
           SOURCE_REF: ${{ github.head_ref || github.ref_name }}
+          SOURCE_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
         run: |
           set -euo pipefail
           python3 - <<'PY'
@@ -37,7 +38,9 @@ jobs:
           from urllib.request import Request, urlopen
           from urllib.parse import quote
 
-          repo = os.environ["GITHUB_REPOSITORY"]
+          # pull_request may originate from a fork; fetch the PR head
+          # tree from its actual repository instead of assuming the base repo.
+          repo = os.environ["SOURCE_REPOSITORY"]
           ref = os.environ["SOURCE_REF"]
           api_credential = os.environ["GH_TOKEN"]
           api = f"https://api.github.com/repos/{repo}"
