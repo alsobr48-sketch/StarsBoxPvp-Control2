@@ -6,7 +6,7 @@ import contextlib
 import io
 import os
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from starsboxpvp import readonly_server
 
