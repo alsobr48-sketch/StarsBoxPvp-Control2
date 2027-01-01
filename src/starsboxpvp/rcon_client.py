@@ -126,6 +126,13 @@ class _PacketReader:
         payload_bytes = payload_raw.rstrip(b"\x00")
         return packet_id, packet_type, payload_bytes.decode("utf-8", errors="replace")
 
+    def close(self) -> None:
+        """Close the buffered stream and release its reference to the socket."""
+        try:
+            self._stream.close()
+        except OSError:
+            pass
+
 
 SocketFactory = Callable[..., socket.socket]
 
@@ -182,9 +189,17 @@ class RconClient:
             raise RconError("connection to RCON was refused") from exc
         except OSError as exc:
             raise RconError("network error while connecting to RCON") from exc
-        sock.settimeout(self._timeout)
+        try:
+            sock.settimeout(self._timeout)
+            stream = sock.makefile("rb")
+        except Exception as exc:
+            try:
+                sock.close()
+            except OSError:
+                pass
+            raise RconError("RCON socket initialization failed") from exc
         self._sock = sock
-        self._reader = _PacketReader(sock.makefile("rb"))
+        self._reader = _PacketReader(stream)
         try:
             self._authenticate()
         except Exception:
@@ -231,13 +246,16 @@ class RconClient:
         raise RconProtocolError("RCON response did not terminate within packet bounds")
 
     def close(self) -> None:
-        if self._sock is not None:
+        reader, sock = self._reader, self._sock
+        self._reader = None
+        self._sock = None
+        if reader is not None:
+            reader.close()
+        if sock is not None:
             try:
-                self._sock.close()
+                sock.close()
             except OSError:
                 pass
-        self._sock = None
-        self._reader = None
 
     def __enter__(self) -> "RconClient":
         self.connect()
