@@ -49,6 +49,8 @@ class JavaWarningDiagnosticsTests(unittest.TestCase):
         self.assertEqual(result["installed_plugin_count"], 2)
         self.assertEqual(result["java_warning_count"], 1)
         self.assertEqual(reader.calls, ["logs/latest.log", "plugins"])
+        versions = {item["plugin_jar"]: item["version"] for item in result["plugin_versions"]}
+        self.assertEqual(versions["StarsGuardAI"], "1.0.1")
         finding = result["findings"][0]
         self.assertIn("StarsGuardAI", finding["matched_installed_plugins"])
         self.assertEqual(finding["event_class"], "PlayerJoinEvent")
@@ -59,6 +61,15 @@ class JavaWarningDiagnosticsTests(unittest.TestCase):
             "PlayerJoinListener.java", "IllegalStateException:",
         ):
             self.assertNotIn(private_value, rendered)
+
+    def test_plugin_version_is_parsed_from_jar_filename(self):
+        reader = FakeSftpReader(
+            "[Server thread/WARN]: java.lang.IllegalStateException\n",
+            [SftpEntry("ViaVersion-5.13.2.jar", 10, False)],
+        )
+        result = diagnose_java_warnings(reader)
+        self.assertEqual(result["plugin_versions"][0]["version"], "5.13.2")
+        self.assertEqual(result["plugin_versions"][0]["version_source"], "jar_filename")
 
     def test_generic_warning_without_plugin_is_not_misattributed(self):
         reader = FakeSftpReader(
