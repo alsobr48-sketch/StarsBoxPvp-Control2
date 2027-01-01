@@ -111,7 +111,7 @@ token: "FLOODGATE_SECRET_456"
             "Listener.java", "Client.java",
         ):
             self.assertNotIn(private_value, rendered)
-        self.assertIn(6, result["log_context"]["geyser_floodgate_warning_line_numbers"])
+        self.assertEqual([1], result["log_context"]["geyser_floodgate_warning_line_numbers"])
 
     def test_only_expected_config_directories_and_latest_log_are_read(self):
         diagnose_bedrock_java(self.reader)
