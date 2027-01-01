@@ -6,9 +6,9 @@
 
 | القدرة | الحالة |
 |---|---|
-| اتصال RCON الحي من GitHub Actions | **تم التحقق مرة واحدة**؛ أمر TPS أعاد 20.0 خلال 1 و5 و15 دقيقة. أحدث محاولة لاحقة رفضها المنفذ لأن السيرفر كان Offline/Sleeping |
+| اتصال RCON الحي من GitHub Actions | **نجح اختبار TPS السابق**؛ وفي محاولتي التشخيص بعد إيقاظ السيرفر اجتازت مرحلة اتصال/مصادقة RCON، لكن Gemini أعاد HTTP 503 بسبب ضغط مؤقت قبل إرجاع أدوات القراءة |
 | أدوات RCON للقراءة | list / tps / version / plugins فقط |
-| Gemini Function Calling | **تم اختباره حيًا ونجح** على `gemini-3.8-flash` مع استدعاء `get_server_status` |
+| Gemini Function Calling | **تم اختباره حيًا ونجح** على `gemini-3.8-flash` مع استدعاء `get_server_status`؛ أضيفت أداة `diagnose_server` المجمّعة لتقليل عدد طلبات Gemini |
 | فحص Gemini دون اتصال السيرفر | **نجح**؛ أكد وصول API واستدعاء الدالة دون RCON/SFTP |
 | تشغيل قراءة يطلبه ChatGPT | **نجح تشغيل push-trigger**؛ يستطيع ChatGPT بدء Workflow بتحديث `.github/trigger-gemini-readonly.txt` وقراءة سجله |
 | حماية أسماء اللاعبين | مخرجات الأداة لا تحتوي أسماء اللاعبين؛ تعرض العدد فقط |
