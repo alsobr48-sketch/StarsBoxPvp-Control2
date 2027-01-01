@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import io
 import json
+import os
+import tempfile
 import unittest
 from urllib.error import HTTPError
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from starsboxpvp.gemini_tools import GeminiReadOnlyAgent, GeminiToolError
 
@@ -33,6 +35,24 @@ def response(parts):
 
 
 class GeminiReadOnlyAgentTests(unittest.TestCase):
+    def test_api_key_can_be_loaded_from_restricted_file(self):
+        with tempfile.TemporaryDirectory() as directory:
+            key_path = os.path.join(directory, "gemini_api_key.txt")
+            with open(key_path, "w", encoding="utf-8") as handle:
+                handle.write("file-based-test-key\\n")
+            with patch.dict(os.environ, {"GEMINI_API_KEY_FILE": key_path}, clear=True):
+                agent = GeminiReadOnlyAgent(FakeRouter())
+            self.assertEqual(agent._api_key, "file-based-test-key")
+
+    def test_api_key_file_size_is_bounded(self):
+        with tempfile.TemporaryDirectory() as directory:
+            key_path = os.path.join(directory, "gemini_api_key.txt")
+            with open(key_path, "w", encoding="utf-8") as handle:
+                handle.write("x" * 4097)
+            with patch.dict(os.environ, {"GEMINI_API_KEY_FILE": key_path}, clear=True):
+                with self.assertRaisesRegex(GeminiToolError, "4 KiB"):
+                    GeminiReadOnlyAgent(FakeRouter())
+
     def test_only_available_read_tools_are_declared(self):
         router = FakeRouter(("server.tps", "server.read_file"))
         agent = GeminiReadOnlyAgent(router, api_key="fake-key", model="gemini-test")
