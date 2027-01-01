@@ -59,7 +59,8 @@ StarsBoxPvp/
 │   ├── gemini_tools.py                 ← Gemini Function Calling للقراءة فقط
 │   ├── tool_orchestrator.py            ← موجّه RCON/SFTP ثابت ومحدود
 │   ├── readonly_server.py              ← مدخل CLI/Workflow للقراءة الحية
-│   ├── backup_manager.py               ← نسخ SHA-256 + تحقق + استعادة آمنة
+│   ├── backup_manager.py               ← نسخ محلي SHA-256 + تحقق + استعادة آمنة
+│   ├── remote_plugin_backup.py         ← نسخة Plugins مشفّرة AES-256-GCM
 │   ├── plugin_manager.py               ← جرد jars وتوافقها وتعارضاتها
 │   ├── config_manager.py               ← تحقق/مقارنة/تهيئة إعدادات (Dry Run)
 │   └── redaction.py                    ← إخفاء الأسرار من كل المخرجات
@@ -193,9 +194,9 @@ PYTHONPATH=src python3 -m starsboxpvp.config_manager diff old.yml new.yml
 
 ## الخطوة التالية
 
-1. استخدم `server.full_diagnostics` لمراجعة حالة RCON وSFTP في تقرير واحد.
-2. المرحلة التالية هي بناء نسخ احتياطي إنتاجي مشفّر مع فحص SHA-256 واختبار استعادة إلى مجلد جديد فارغ.
-3. نسخ العالم الحي يتطلب لقطة متسقة أو نافذة صيانة؛ لن يُنسخ أثناء تغيّر ملفاته دون ضمان الاتساق.
-4. تعديل ملفات الإنتاج وAPPLY والأوامر الإدارية لم تُفتح بعد.
+1. أضف GitHub Secret باسم `STARSBOX_BACKUP_ENCRYPTION_KEY` كما هو موضح في [docs/BACKUP.md](docs/BACKUP.md).
+2. شغّل [Workflow النسخ المشفّر](https://github.com/alsobr48-sketch/StarsBoxPvp-Control2/actions/workflows/encrypted-plugin-backup.yml) بعد اختيار التأكيد اليدوي.
+3. بعد تنزيل Artifact وحفظ مفتاحه، تُبنى مرحلة لقطة متسقة للعالم وقواعد البيانات في نافذة صيانة مستقلة.
+4. تعديل ملفات الإنتاج وAPPLY والأوامر الإدارية تظل مقفلة حتى إثبات الاستعادة وخطة التراجع.
 
-**القراءة الحية مكتملة؛ المتبقي هو مرحلة النسخ الاحتياطي والتعافي قبل أي كتابة إنتاجية.**
+**النسخ المشفّر لملفات الإضافات جاهز تقنيًا؛ تشغيله ينتظر مفتاح التشفير الذي تضيفه إلى GitHub Secrets.**

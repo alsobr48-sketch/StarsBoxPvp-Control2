@@ -1,6 +1,6 @@
 # Pinned development/CI dependencies for StarsBoxPvp.
 # Runtime monitoring (connectivity) uses only the Python standard library.
-# PyYAML: local config/plugin.yml parsing. Paramiko: future approved SFTP phase.
+# PyYAML: local YAML parsing. Paramiko: pinned SFTP transport. cryptography: AES-256-GCM encrypted backups.
 # Verified locally on 2026-12-31: full suite incl. Paramiko loopback SFTP
 # (RSA + ECDSA pinned host keys) passes on these exact versions.
 PyYAML==6.0.5

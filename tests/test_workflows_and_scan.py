@@ -224,6 +224,19 @@ class WorkflowContractTests(unittest.TestCase):
             text,
         )
 
+    def test_encrypted_plugin_backup_workflow_requires_confirm_and_key(self):
+        text = read(".github/workflows/encrypted-plugin-backup.yml")
+        self.assertIn("workflow_dispatch:", text)
+        self.assertIn("confirm_plugin_backup", text)
+        self.assertIn("default: false", text)
+        self.assertIn("STARSBOX_BACKUP_ENCRYPTION_KEY", text)
+        self.assertIn("MC_SFTP_PASSWORD", text)
+        self.assertIn("actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f", text)
+        self.assertIn("retention-days: 30", text)
+        self.assertIn("StarsBoxPvp-plugins.sbx", text)
+        self.assertNotIn("RCON", text)
+        self.assertIn("contents: read", text)
+
     def test_yaml_workflows_parse_when_pyyaml_available(self):
         try:
             import yaml

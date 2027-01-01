@@ -74,3 +74,44 @@ PYTHONPATH=src python3 -m starsboxpvp.backup_manager \
 التحقق من بصمة النسخة المطلوب استعادتها، نسخ الملفات، إعادة تشغيل مجدولة، مراقبة السجل،
 ثم فحوص دخول لاعب وصلاحيات. انظر [OPERATIONS.md](OPERATIONS.md).
 ممنوع استخدام هذه الوثيقة كإذن لأي كتابة على الإنتاج ضمن البناء الحالي (APPLY مقفل).
+
+---
+
+## نسخة إنتاجية مشفّرة لملفات الإضافات
+
+يتوفر Workflow منفصل: [StarsBoxPvp — Encrypted static plugin backup](https://github.com/alsobr48-sketch/StarsBoxPvp-Control2/actions/workflows/encrypted-plugin-backup.yml). لا يعمل تلقائيًا؛ يحتاج تأكيدًا يدويًا في خانة `confirm_plugin_backup`.
+
+### نطاق النسخة
+
+- يتصل عبر SFTP ببصمة SSH المثبتة، ويقرأ المجلد `plugins/` فقط.
+- يضم ملفات JAR وامتدادات الإعدادات النصية الثابتة: `.yml`, `.yaml`, `.properties`, `.toml`, `.conf`, `.cfg`.
+- يستبعد قواعد البيانات وSQLite وJSON والسجلات وملفات cache/session/player-data وBedrock والعالم وكل الامتدادات الأخرى.
+- حدود صلبة: 64 MiB لكل ملف، و256 MiB مجموعًا، و1000 ملف، و300 مجلد، وعمق 6 مستويات.
+- يقارن حجم الملف قبل القراءة وبعدها؛ إذا تغير أثناء النسخ يوقف العملية بدل إصدار حزمة ناقصة.
+
+### التشفير والتحقق
+
+- AES-256-GCM بمفتاح عشوائي من 32 بايت.
+- السر المطلوب في GitHub هو `STARSBOX_BACKUP_ENCRYPTION_KEY`، وقيمته Base64 للمفتاح الخام.
+- لا يُكتب ZIP غير المشفّر على القرص؛ يبقى في الذاكرة. الملف الوحيد الذي يُرفع كـArtifact هو `StarsBoxPvp-plugins.sbx` المشفّر.
+- قبل الرفع، يفك المحرك تشفير الحزمة في الذاكرة ويتحقق من ZIP والمانيفست وSHA-256 لكل ملف.
+- يرفض استبدال حزمة موجودة؛ وأي إخفاق يمنع الرفع. الاحتفاظ بالـArtifact هو 30 يومًا.
+- احتفظ بنسخة آمنة من المفتاح خارج GitHub؛ فقدانه يعني عدم القدرة على فك الحزمة.
+
+### ما لا تشمله
+
+هذه ليست نسخة كاملة للسيرفر: لا تشمل العالم أو بيانات اللاعبين أو قواعد AuthMe/LuckPerms أو JSON/SQLite أو السجلات. ولا تُعد نسخة متسقة من قواعد البيانات الحية. يجب معالجة العالم وقواعد البيانات عبر لقطة متسقة ونافذة صيانة، وليس عبر قراءة عادية أثناء الكتابة.
+
+### إعداد السر والتشغيل
+
+1. أنشئ مفتاحًا عشوائيًا محليًا بطول 32 بايت Base64، مثلًا من Termux:
+
+```bash
+python -c 'import secrets,base64; print(base64.b64encode(secrets.token_bytes(32)).decode())'
+```
+
+2. افتح [GitHub Actions Secrets](https://github.com/alsobr48-sketch/StarsBoxPvp-Control2/settings/secrets/actions) وأنشئ Secret باسم `STARSBOX_BACKUP_ENCRYPTION_KEY`. الصق القيمة فيه مباشرة؛ لا ترسلها في المحادثة ولا تضعها في المستودع.
+3. افتح [Workflow النسخ المشفّر](https://github.com/alsobr48-sketch/StarsBoxPvp-Control2/actions/workflows/encrypted-plugin-backup.yml)، اختر Run workflow، واجعل `confirm_plugin_backup` = true.
+4. بعد نجاح التشغيل، نزّل Artifact `starsboxpvp-encrypted-plugin-backup` واحتفظ به مع نسخة آمنة من المفتاح.
+
+هذه المرحلة لا تكتب على السيرفر ولا تعيد تشغيله؛ هي قراءة SFTP ثم رفع ملف مشفّر إلى GitHub Actions Artifact.
