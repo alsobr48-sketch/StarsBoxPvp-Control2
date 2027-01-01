@@ -122,7 +122,8 @@ jobs:
           MC_SFTP_USERNAME: ${{ vars.MC_SFTP_USERNAME }}
           MC_SFTP_HOST_KEY_SHA256: ${{ vars.MC_SFTP_HOST_KEY_SHA256 }}
           MC_SFTP_PASSWORD: ${{ secrets.MC_SFTP_PASSWORD }}
-          SELECTED_QUESTION: "${{ github.event_name == 'push' && 'Run a read-only diagnostic of the Minecraft server: retrieve online players, TPS, Paper version, loaded plugins, and any available safe log diagnostics. Do not modify files or server state.' || github.event.inputs.question }}"
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
+          MANUAL_QUESTION: "${{ github.event.inputs.question }}"
         run: |
           set -euo pipefail
           : "${GEMINI_API_KEY:?GEMINI_API_KEY secret is required}"
@@ -133,5 +134,14 @@ jobs:
           export GEMINI_API_KEY_FILE="$KEY_FILE"
           unset GEMINI_API_KEY
           trap 'rm -f "$KEY_FILE"' EXIT
+          if [[ "$GITHUB_EVENT_NAME" == "push" ]]; then
+            SELECTED_QUESTION="$(cat .github/trigger-gemini-readonly.txt)"
+          else
+            SELECTED_QUESTION="$MANUAL_QUESTION"
+          fi
+          if [[ -z "${SELECTED_QUESTION//[[:space:]]/}" ]]; then
+            echo "A non-empty Gemini question is required." >&2
+            exit 2
+          fi
           python -m starsboxpvp.readonly_server --ask "$SELECTED_QUESTION"
 
