@@ -72,6 +72,16 @@ class ReadOnlyRouterTests(unittest.TestCase):
         result = self.router.dispatch("server.read_file", {"path": "server.properties"})
         self.assertEqual(result["data"]["content"], "motd=StarsBoxPvp")
 
+    def test_binary_and_database_files_are_not_exposed(self):
+        for path in ("plugins/AuthMe/users.db", "plugins/Floodgate/key.pem",
+                     "plugins/Test/plugin.jar", "plugins/Test/world.dat"):
+            with self.assertRaises(ToolDispatchError):
+                self.router.dispatch("server.read_file", {"path": path})
+
+    def test_available_tools_reflect_injected_clients(self):
+        router = ReadOnlyToolRouter(gate=SafetyGate())
+        self.assertEqual(router.available_tools(), ("server.status",))
+
     def test_unknown_and_write_tools_are_rejected(self):
         for name in ("shell.exec", "server.stop", "server.write_file", "unknown"):
             with self.assertRaises(ToolDispatchError):
