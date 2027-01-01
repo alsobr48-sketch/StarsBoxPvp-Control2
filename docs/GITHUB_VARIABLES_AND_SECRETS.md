@@ -9,7 +9,6 @@
 | `MC_SFTP_HOST` | مضيف SFTP من لوحة MCServerHost |
 | `MC_SFTP_PORT` | منفذ SFTP من اللوحة |
 | `MC_SFTP_USERNAME` | اسم مستخدم SFTP من اللوحة |
-| `MC_SFTP_HOST_KEY_SHA256` | بصمة SSH موثوقة بصيغة `SHA256:...`؛ لا تخمّنها ولا تقبل بصمة غير متحققة |
 | `MC_RCON_HOST` | مضيف RCON من اللوحة |
 | `MC_RCON_PORT` | منفذ RCON من اللوحة |
 | `ENABLE_SCHEDULED_CHECKS` | اختياري؛ لا تضبطه إلى `true` إلا إذا أردت تفعيل فحوص TCP المجدولة |
@@ -29,15 +28,19 @@
 
 ## نتيجة فحص SFTP الأخير
 
-المحاولة المباشرة [run #53184949477](https://github.com/alsobr48-sketch/StarsBoxPvp-Control2/actions/runs/53184949477)
-لم تصل إلى خادم SSH لأن الحقول الخمسة التالية كانت فارغة على GitHub Runner:
-`MC_SFTP_HOST`, `MC_SFTP_PORT`, `MC_SFTP_USERNAME`, `MC_SFTP_HOST_KEY_SHA256`,
-وSecret `MC_SFTP_PASSWORD`. يجب تعبئتها من بيانات MCServerHost الفعلية؛ لا تُرسل أي سر في المحادثة.
+نجح الاتصال الحي في [run #53187861573](https://github.com/alsobr48-sketch/StarsBoxPvp-Control2/actions/runs/53187861573).
+استُخرج مفتاح SSH من العنوان والمنفذ المحددين بخوارزمية `ssh-ed25519`، واستُخدمت بصمته
+للتحقق من جلسة SFTP التي قرأت `logs/latest.log` بنجاح. طريقة الاكتساب TOFU ولم يؤكدها
+MCServerHost من قناة مستقلة بعد. البصمة الحالية مثبتة في
+`config/sftp_host_key_sha256.txt`؛ لا تضف متغيرًا اسمه `MC_SFTP_HOST_KEY_SHA256`.
+
+نتيجة السجل: 245 سطرًا (222 INFO و22 WARN وسطر UNKNOWN واحد). حُجبت أسطر الأدلة
+الأصلية من سجل Actions لتجنب كشف أسماء اللاعبين وعناوين IP.
 
 ## طريقة تشغيل القراءة الحية
 
 1. أضف Variables الخاصة بالخدمة التي تريد استخدامها فقط.
-2. لأدوات SFTP، احصل على بصمة SSH من قناة موثوقة، وتأكد منها قبل إضافتها.
+2. أدوات SFTP تستخدم بصمة SSH المثبتة في `config/sftp_host_key_sha256.txt`؛ لا تُستخرج بصمة جديدة تلقائيًا في كل تشغيل.
 3. أضف Secret الخاص بالخدمة المختارة فقط.
 4. افتح Actions ← `StarsBoxPvp — Manual read-only server tools` ← Run workflow.
 5. اختر أداة واحدة. `server.diagnostics` يجمع عدد اللاعبين فقط وTPS والإصدار والإضافات عبر RCON؛ استخدم `server.read_file` فقط لمسار نسبي ضمن allowlist.
