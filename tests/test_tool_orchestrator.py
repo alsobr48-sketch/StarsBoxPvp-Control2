@@ -27,8 +27,13 @@ class FakeRcon:
 
 class FakeSftpTransport:
     def read_bytes(self, path, max_bytes):
-        return {"logs/latest.log": b"[Server thread/INFO]: Done (1.0s)!",
-                "server.properties": b"motd=StarsBoxPvp"}[path]
+        return {
+            "logs/latest.log": (
+                b"[Server thread/ERROR]: Failed to load plugin PrivatePlayer from "
+                b"203.0.113.44 due to missing dependency"
+            ),
+            "server.properties": b"motd=StarsBoxPvp",
+        }[path]
 
     def list_dir(self, path):
         return [SftpEntry("Test.jar", 10, False), SftpEntry("readme.txt", 2, False)]
@@ -121,6 +126,15 @@ class ReadOnlyRouterTests(unittest.TestCase):
         result = self.router.dispatch("server.latest_log_diagnostics")
         self.assertEqual(result["mode"], "read-only")
         self.assertIn("findings", result["data"])
+        self.assertNotIn("content", result["data"])
+
+    def test_latest_log_diagnostics_withholds_player_identifiers_and_ip_evidence(self):
+        result = self.router.dispatch("server.latest_log_diagnostics")
+        rendered = str(result)
+        self.assertIn("plugin_load", rendered)
+        self.assertIn("[original log evidence withheld]", rendered)
+        self.assertNotIn("PrivatePlayer", rendered)
+        self.assertNotIn("203.0.113.44", rendered)
         self.assertNotIn("content", result["data"])
 
     def test_plugin_inventory_is_filtered_to_jars(self):
