@@ -40,7 +40,7 @@ def _map_to_root(root: Path, raw_path: str) -> Path | None:
     parts = [part for part in normalized.split("/") if part not in ("", ".")]
     if any(part == ".." for part in parts):
         return None
-    candidate = (root / Path(*parts)).resolve()
+    candidate = root / Path(*parts)
     if not candidate.is_relative_to(root.resolve()):
         return None
     return candidate
@@ -92,7 +92,7 @@ class _LocalSftpInterface(_SFTPServerInterfaceBase):  # type: ignore[misc,valid-
             return paramiko.SFTP_NO_SUCH_FILE
         entries = []
         for child in sorted(candidate.iterdir(), key=lambda p: p.name):
-            attrs = paramiko.SFTPAttributes.from_stat(child.stat())
+            attrs = paramiko.SFTPAttributes.from_stat(child.lstat())
             attrs.filename = child.name
             entries.append(attrs)
         return entries
@@ -104,7 +104,10 @@ class _LocalSftpInterface(_SFTPServerInterfaceBase):  # type: ignore[misc,valid-
         return paramiko.SFTPAttributes.from_stat(candidate.stat())
 
     def lstat(self, path, *_args):
-        return self.stat(path)
+        candidate = self._candidate(path)
+        if candidate is None or not candidate.exists() and not candidate.is_symlink():
+            return paramiko.SFTP_NO_SUCH_FILE if candidate is not None else paramiko.SFTP_PERMISSION_DENIED
+        return paramiko.SFTPAttributes.from_stat(candidate.lstat())
 
     def open(self, path, flags, attr):
         candidate = self._candidate(path)
@@ -154,6 +157,9 @@ class ParamikoLocalServerTests(unittest.TestCase):
         (cls.root / "plugins").mkdir()
         (cls.root / "plugins" / "Alpha.jar").write_bytes(b"jar-alpha")
         (cls.root / "plugins" / "notes.txt").write_text("note", encoding="utf-8")
+        (cls.root / "outside.log").write_text("outside-root", encoding="utf-8")
+        (cls.root / "logs" / "linked.log").symlink_to(cls.root / "outside.log")
+        (cls.root / "logs" / "linked-dir").symlink_to(cls.root / "plugins", target_is_directory=True)
 
         cls.host_key = paramiko.RSAKey.generate(2048)
         cls.active_host_key = cls.host_key
@@ -229,6 +235,20 @@ class ParamikoLocalServerTests(unittest.TestCase):
             info = reader.stat("logs/latest.log")
             self.assertEqual(info.path, "logs/latest.log")
             self.assertEqual(info.size, len("local mock log line\n"))
+        finally:
+            transport.close()
+
+    def test_real_sftp_reader_rejects_symlink_file_and_parent(self):
+        from starsboxpvp.sftp_client import SftpError, SftpReader
+
+        transport = self._transport()
+        try:
+            transport.connect()
+            reader = SftpReader(transport, sleep=lambda seconds: None)
+            with self.assertRaises(SftpError):
+                reader.read_file("logs/linked.log")
+            with self.assertRaises(SftpError):
+                reader.read_file("logs/linked-dir/Alpha.jar")
         finally:
             transport.close()
 
