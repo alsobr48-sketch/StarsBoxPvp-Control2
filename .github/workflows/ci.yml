@@ -23,27 +23,60 @@ jobs:
     env:
       PYTHONPATH: src
     steps:
-      - name: Download repository source (Git SHA-256 compatible)
+      - name: Download repository files through GitHub API (SHA-256 compatible)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          archive="$RUNNER_TEMP/repository.zip"
-          extract="$RUNNER_TEMP/repository"
-          mkdir -p "$extract"
-          curl --fail --location --retry 3 --silent --show-error \
-            -H "Accept: application/vnd.github+json" \
-            -H "Authorization: Bearer $GH_TOKEN" \
-            "https://api.github.com/repos/$GITHUB_REPOSITORY/zipball/$GITHUB_REF_NAME" \
-            --output "$archive"
-          unzip -q "$archive" -d "$extract"
-          shopt -s dotglob nullglob
-          entries=("$extract"/*)
-          if [ "${#entries[@]}" -ne 1 ] || [ ! -d "${entries[0]}" ]; then
-            echo "Unexpected repository archive layout" >&2
-            exit 1
-          fi
-          cp -a "${entries[0]}"/. "$GITHUB_WORKSPACE"/
+          python3 - <<'PY'
+          import base64
+          import json
+          import os
+          from pathlib import Path, PurePosixPath
+          from urllib.request import Request, urlopen
+          from urllib.parse import quote
+
+          repo = os.environ["GITHUB_REPOSITORY"]
+          ref = os.environ["GITHUB_REF_NAME"]
+          token = os.environ["GH_TOKEN"]
+          api = f"https://api.github.com/repos/{repo}"
+
+          def get(path):
+              request = Request(
+                  api + path,
+                  headers={
+                      "Accept": "application/vnd.github+json",
+                      "Authorization": f"Bearer {token}",
+                      "X-GitHub-Api-Version": "2022-11-28",
+                  },
+              )
+              with urlopen(request, timeout=30) as response:
+                  return json.load(response)
+
+          ref_data = get("/git/ref/heads/" + quote(ref, safe="/"))
+          commit = get("/git/commits/" + ref_data["object"]["sha"])
+          tree = get("/git/trees/" + commit["tree"]["sha"] + "?recursive=1")
+          if tree.get("truncated"):
+              raise SystemExit("Git tree response was truncated; refusing partial checkout")
+
+          root = Path(os.environ["GITHUB_WORKSPACE"]).resolve()
+          entries = [item for item in tree["tree"] if item["type"] == "blob"]
+          for item in entries:
+              relative = PurePosixPath(item["path"])
+              if relative.is_absolute() or ".." in relative.parts:
+                  raise SystemExit(f"Unsafe repository path: {item['path']}")
+              destination = (root / Path(*relative.parts)).resolve()
+              if root not in destination.parents and destination != root:
+                  raise SystemExit(f"Path escapes workspace: {item['path']}")
+              blob = get("/git/blobs/" + item["sha"])
+              data = base64.b64decode(blob["content"])
+              destination.parent.mkdir(parents=True, exist_ok=True)
+              destination.write_bytes(data)
+              if item.get("mode") == "100755":
+                  destination.chmod(0o755)
+
+          print(f"Downloaded {len(entries)} repository files from {ref}")
+          PY
 
       - name: Set up Python
         uses: actions/setup-python@v5
