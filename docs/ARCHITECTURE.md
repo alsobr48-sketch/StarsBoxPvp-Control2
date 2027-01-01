@@ -6,9 +6,9 @@ StarsBoxPvp نظام إدارة عن بُعد لسيرفر Paper 1.21.11 (Java 2
 GitHub هو منصة التحكم والإصدارات، والمستودع يحتوي محركات محلية قابلة للاختبار،
 وWorkflows محدودة الصلاحية، وبوابة أمان تمنع أي كتابة على السيرفر في البناء الحالي.
 
-المبدأ الحاكم: **كل مكون يعمل محليًا أو عبر Mock افتراضيًا، ولا توجد أي مسار تنفيذي يتصل
-بالسيرفر الحقيقي أو يعدّل ملفاته ضمن هذه المهمة.** مسارات الاتصال الحقيقية المستقبلية
-(Paramiko SFTP وعميل RCON) موجودة ككود قابل للاختبار، لكن لا يستدعيها أي Workflow حالي.
+المبدأ الحاكم: **RCON الحي متاح للقراءة فقط عبر Workflow محدد وGemini Function Calling؛
+أما كتابة الملفات وAPPLY والأوامر الإدارية فمقفلة.** نجح فحص حي في 1 يناير 2027 وأعاد عدد اللاعبين
+وTPS والإصدار والإضافات. طبقة SFTP مكتملة محليًا لكن لم يُوثّق اتصالها الحي بـMCServerHost بعد.
 
 ## مخطط التدفق
 
@@ -18,7 +18,9 @@ GitHub هو منصة التحكم والإصدارات، والمستودع يح
                          │                                            │
   Push / PR ───────────► │  ci.yml: compile + unittest + YAML + scan  │
                          │                                            │
-  Run workflow (يدوي) ─► │  phase1-connectivity-test.yml (محفوظة)    │
+  Run workflow (يدوي) ─► │  readonly-server-manual.yml: RCON/SFTP    │
+                         │  Gemini Function Calling (قراءة فقط)      │
+                         │  phase1-connectivity-test.yml (محفوظة)    │
                          │  monitor-manual.yml                      │
                          │        │                                   │
   Schedule كل 5 دقائق ─► │  monitor-scheduled.yml                     │
@@ -53,9 +55,12 @@ GitHub هو منصة التحكم والإصدارات، والمستودع يح
                                   ▼
                     security_gate: READ ▸ STAGE ▸ APPLY(مقفل)
 
-  مستقبلًا وبموافقة منفصلة فقط:
+  اتصال حي موثّق (RCON قراءة فقط):
+        GeminiReadOnlyAgent ──► ReadOnlyToolRouter ──► RconClient
+        diagnose_server ──► list + tps + version + plugins
+
+  مسار SFTP (الكود جاهز والاختبارات محلية؛ الاتصال الحي غير موثّق بعد):
         SftpReader ──► ParamikoSftpTransport (تثبيت مفتاح مضيف)
-        RconClient ──► allowlist قراءة فقط (list/tps/version/plugins)
 ```
 
 ## المكونات (src/starsboxpvp)
@@ -66,13 +71,13 @@ GitHub هو منصة التحكم والإصدارات، والمستودع يح
 | `monitor.py` | CLI المراقبة اليدوي/المجدول + سجل محدود + كبت التنبيهات + ملخص GitHub | عبر connectivity فقط |
 | `diagnostics.py` | تصنيف سجلات Minecraft إلى Findings منظمة بأدلة وخطورة وحلول وتحقق | لا |
 | `ai_agent.py` | إرسال Findings محلية محدودة إلى Gemini لإنتاج توصيات استشارية متحققة الأدلة | Google API فقط؛ لا اتصال بالسيرفر ولا أدوات تنفيذ |
-| `gemini_tools.py` | Gemini Function Calling محكوم بقائمة دوال قراءة فقط؛ يتحقق من كل نداء عبر ReadOnlyToolRouter ويحد عدد الجولات | Google API فقط؛ لا shell ولا كتابة ولا APPLY |\n| `tool_orchestrator.py` | موجّه أدوات ثابت للقراءة فقط: status/players/TPS/version/plugins/diagnostics/plugin jars/ملفات مسموحة؛ يفرض SafetyGate والتنقيح وحدود المخرجات | عبر العملاء المحقون فقط؛ لا ينشئ اتصالًا بنفسه |
+| `gemini_tools.py` | Gemini Function Calling؛ الأدوات تمر عبر ReadOnlyToolRouter وتُعاد بيانات التشخيص المجمّع دون جولة تلخيص ثانية | Google API مع RCON/SFTP المسموح فقط؛ لا shell ولا كتابة ولا APPLY |\n| `tool_orchestrator.py` | موجّه أدوات ثابت للقراءة فقط: status/players/TPS/version/plugins/diagnostics/plugin jars/ملفات مسموحة؛ يفرض SafetyGate والتنقيح وحدود المخرجات | عبر العملاء المحقون فقط؛ لا ينشئ اتصالًا بنفسه |
 | `readonly_server.py` | مدخل Workflow يدوي يهيئ عميلًا واحدًا مطلوبًا من Secrets/Variables ويشغّل أداة قراءة واحدة ثم يغلق الاتصال | SFTP أو RCON عند التشغيل اليدوي فقط |
 | `security_gate.py` | بوابة READ/STAGE/APPLY؛ APPLY مقفل ولا يُفتح من البيئة | لا |
 | `path_policy.py` | سياسة مسارات نسبية بقائمة سماح ومنع Path Traversal | لا |
 | `sftp_client.py` | قارئ SFTP للقراءة فقط + كاتب معطّل + بصمة مضيف SHA256 | لا (Transport واجهة) |
-| `sftp_paramiko.py` | Transport فعلي عبر Paramiko مع تثبيت مفتاح المضيف | فقط عند استدعائه مستقبلًا |
-| `rcon_client.py` | عميل Source RCON بقائمة أوامر قراءة فقط صارمة | فقط عند استدعائه مستقبلًا |
+| `sftp_paramiko.py` | Transport فعلي عبر Paramiko مع تثبيت مفتاح المضيف | موجود في Workflow القراءة؛ لم يثبت اتصال إنتاجي بعد |
+| `rcon_client.py` | عميل Source RCON بقائمة أوامر قراءة فقط صارمة | اتصال حي موثّق لأوامر القراءة الأربعة |
 | `backup_manager.py` | نسخ محلي بمانيفست SHA-256 وتحقق واستعادة لهدف فارغ | لا |
 | `plugin_manager.py` | جرد jars محليًا: إصدارات، اعتماديات، تعارضات، توافق، Hash | لا (لا تنزيل) |
 | `config_manager.py` | تحقق/مقارنة/تهيئة (stage) لملفات YAML/JSON/Properties مع Dry Run | لا |
@@ -80,13 +85,14 @@ GitHub هو منصة التحكم والإصدارات، والمستودع يح
 
 ## حدود الثقة (Trust boundaries)
 
-- **البيئة/الأسرار:** كلمات المرور — عندما تُستخدم مستقبلًا — تأتي من GitHub Secrets إلى
+- **البيئة/الأسرار:** كلمات مرور RCON تُستخدم حاليًا للقراءة الحية، وكلمات مرور SFTP مستقبلًا عند تهيئة الاتصال؛ كلها تأتي من GitHub Secrets إلى
   متغيرات بيئة العملية فقط؛ لا تُطبع ولا تُلتقط في Artifacts ولا تُحفظ في ملفات المستودع.
 - **Variables:** المضيف والمنفذ ومعلومات غير حساسة فقط، ومع ذلك لا يطبعها الكود أبدًا.
 - **بوابة الأمان:** مستويات الصلاحية كائنات وقت تشغيل في الكود؛ لا يمكن لملف داخل المستودع
   ولا لمتغير بيئة رفع المستوى إلى APPLY.
 - **مسارات الخادم:** كل مسار SFTP/تهيئة يمر بسياسة قائمة سماح نسبية ترفض `..` والمطلق.
-- **Gemini Planner:** لا يستقبل إلا Findings منظمة من سجل محلي محدود الحجم؛ المفتاح في البيئة/Secret فقط، ومحتوى السجل غير موثوق. لا أدوات ولا أوامر ولا صلاحية لتجاوز SafetyGate.\n- **Tool Router:** لا يقبل إلا أسماء أدوات حرفية وحقولًا محددة؛ كل قراءة تمر عبر SafetyGate، وقراءة الملفات محدودة بـ 64 KiB وتُنقّح فيها الأسرار قبل الإرجاع. لا يوجد dispatch إلى shell أو أدوات كتابة.
+- **Gemini Planner:** لا يستقبل إلا Findings منظمة من سجل محلي محدود الحجم؛ المفتاح في البيئة/Secret فقط، ومحتوى السجل غير موثوق. لا أدوات ولا أوامر ولا صلاحية لتجاوز SafetyGate.
+- **Tool Router:** لا يقبل إلا أسماء أدوات حرفية وحقولًا محددة؛ كل قراءة تمر عبر SafetyGate، وقراءة الملفات محدودة بـ 64 KiB وتُنقّح فيها الأسرار قبل الإرجاع. لا يوجد dispatch إلى shell أو أدوات كتابة.
 - **ملفات المشغّل المحلية:** السجلات والإعدادات وjars تُقرأ محليًا فقط، وتُعامل كبيانات غير موثوقة
   (من حيث الحجم والبنية) حتى عند إنشاء التقارير.
 
@@ -97,6 +103,7 @@ GitHub هو منصة التحكم والإصدارات، والمستودع يح
 | `phase1-connectivity-test.yml` | يدوي فقط | TCP فقط (سكربت المرحلة الأولى المحفوظ) | لا شيء |
 | `monitor-manual.yml` | يدوي فقط | TCP فقط عبر محرك المراقبة | لا شيء |
 | `monitor-scheduled.yml` | كل 5 دقائق · معطلة افتراضيًا | TCP فقط عند `ENABLE_SCHEDULED_CHECKS=true` صراحة | لا شيء |
+| `readonly-server-manual.yml` | يدوي أو Push لملف الطلب المحدد | RCON قراءة فقط؛ SFTP متاح عند ضبط بياناته؛ Gemini Function Calling | أسرار الخدمة المطلوبة فقط في الخطوة المحددة |
 | `ci.yml` | Push/PR | لا شيء (Mock وملفات مؤقتة) | لا شيء |
 
 كل Workflows: `permissions: contents: read`، و`timeout-minutes` محدد، و`concurrency` تمنع التداخل
@@ -110,6 +117,6 @@ GitHub هو منصة التحكم والإصدارات، والمستودع يح
   وParamiko 5.1.0 (مع اعتمادياته الانتقالية المثبتة) لمهام الإعدادات وSFTP المستقبلية،
   وقد أُعيد التحقق من توافقها فعليًا في 2026-12-31 (انظر ملحق التقرير الهندسي).
 - **فصل القراءة عن الكتابة:** `SftpReader` منفصل تمامًا عن `SftpWriter` المعطّل،
-  وعميل RCON لا يقبل إلا أربعة أوامر قراءة بلا وسائط.
+  وعميل RCON لا يقبل إلا أربعة أوامر قراءة بلا وسائط؛ وقد اختُبرت حيًا عبر GitHub Actions.
 - **لا حذف تكتيكي:** الأدوات لا تحذف إلا مجلد نسخة ناقصة أنشأته هي داخل جذر النسخ،
   ولا تستعيد فوق محتوى موجود إطلاقًا.
