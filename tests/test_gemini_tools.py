@@ -35,6 +35,15 @@ def response(parts):
 
 
 class GeminiReadOnlyAgentTests(unittest.TestCase):
+    def test_default_timeout_and_low_latency_reasoning_config(self):
+        opener = Mock(side_effect=[response([{"text": "ready"}])])
+        agent = GeminiReadOnlyAgent(FakeRouter(), api_key="fake-key", opener=opener)
+        self.assertEqual(agent.timeout, 90.0)
+        agent._generate([])
+        request = opener.call_args.args[0]
+        body = json.loads(request.data.decode("utf-8"))
+        self.assertEqual(body["generationConfig"]["thinkingConfig"]["thinkingLevel"], "LOW")
+
     def test_api_key_can_be_loaded_from_restricted_file(self):
         with tempfile.TemporaryDirectory() as directory:
             key_path = os.path.join(directory, "gemini_api_key.txt")
