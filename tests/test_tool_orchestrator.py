@@ -54,7 +54,7 @@ class ReadOnlyRouterTests(unittest.TestCase):
         self.router = ReadOnlyToolRouter(gate=SafetyGate(), rcon=self.rcon, sftp=self.sftp)
 
     def test_fixed_tool_inventory(self):
-        self.assertEqual(len(self.router.available_tools()), 8)
+        self.assertEqual(len(self.router.available_tools()), 9)
         self.assertNotIn("server.execute", self.router.available_tools())
 
     def test_players_result_exposes_count_without_names(self):
@@ -63,6 +63,17 @@ class ReadOnlyRouterTests(unittest.TestCase):
         self.assertTrue(result["data"]["player_names_withheld"])
         self.assertNotIn("Alice", str(result))
         self.assertEqual(self.rcon.commands, ["list"])
+
+    def test_combined_diagnostics_uses_only_fixed_rcon_reads_and_hides_player_names(self):
+        result = self.router.dispatch("server.diagnostics")
+        data = result["data"]
+        self.assertEqual(data["players"]["online_player_count"], 1)
+        self.assertTrue(data["players"]["player_names_withheld"])
+        self.assertEqual(data["tps"]["response"], "20.0")
+        self.assertEqual(data["version"]["response"], "Paper mock")
+        self.assertEqual(data["plugins"]["response"], "Plugins (1): Test")
+        self.assertNotIn("Alice", str(result))
+        self.assertEqual(self.rcon.commands, ["list", "tps", "version", "plugins"])
 
     def test_rcon_reads_use_only_fixed_commands(self):
         self.assertIn("20.0", self.router.dispatch("server.tps")["data"]["response"])
