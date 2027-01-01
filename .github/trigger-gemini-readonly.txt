@@ -1,2 +1,2 @@
 RCON_DIAGNOSTICS_DIRECT
-طلب فحص مباشر من ChatGPT: استخدم فقط أمر التشخيص المجمّع للقراءة server.diagnostics، وأعد عدد اللاعبين فقط دون أسماء، وTPS، وإصدار Paper/Minecraft، والإضافات. لا تستدعِ Gemini، ولا تعدّل أي ملف أو إعداد، ولا تنفّذ أوامر إدارية أو إعادة تشغيل.
+إعادة التحقق بعد إصلاح Paper version pending: نفّذ server.diagnostics للقراءة فقط، وأعد player count دون أسماء، وTPS، والإصدار، والإضافات. لا Gemini، ولا كتابة أو تغييرات.
