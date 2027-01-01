@@ -63,6 +63,18 @@ class DiagnosticsTests(unittest.TestCase):
         for finding in self.report.findings:
             self.assertNotIn("running normally", finding.message.lower())
 
+    def test_plain_java_class_reference_is_not_misclassified_as_exception(self):
+        report = diagnose_text("[00:00:11 WARN]: ViaVersion references java.lang.String")
+        self.assertNotIn("java_generic", {finding.category for finding in report.findings})
+
+    def test_java_exception_class_is_still_classified(self):
+        report = diagnose_text(
+            "[00:00:12 WARN]: java.lang.IllegalStateException was raised"
+        )
+        java = by_category(report, "java_generic")
+        self.assertEqual(len(java), 1)
+        self.assertEqual(java[0].severity, "WARN")
+
     def test_diagnose_file_roundtrip(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "latest.log"
