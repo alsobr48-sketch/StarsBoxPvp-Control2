@@ -1,2 +1,1 @@
-نفّذ فحصًا تشخيصيًا للقراءة فقط على سيرفر StarsBoxPvp. استخدم أدوات RCON المتاحة للحصول على عدد اللاعبين المتصلين فقط (لا تعرض أسماء أو UUID)، وTPS خلال 1 و5 و15 دقيقة، وإصدار Paper/Minecraft، وقائمة الإضافات المحمّلة. أعد تقريرًا بالعربية مع النتائج الفعلية التي جلبتها بالأدوات. لا تنفذ أي كتابة أو تعديل أو إعادة تشغيل أو reload أو أوامر إدارية.
-RUN_REQUEST_ID=1798826761082
+Call the diagnose_server function exactly once. It gathers the online player count only (never names or UUIDs), TPS, Minecraft/Paper version, and loaded plugin list using the fixed read-only RCON allowlist. Summarize the actual returned values in Arabic. Do not call any other function. Do not write files, modify configuration, restart, reload, or issue administrative commands.
