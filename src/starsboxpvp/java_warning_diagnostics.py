@@ -43,6 +43,37 @@ def _installed_plugins(sftp: SftpReader) -> list[str]:
     return sorted(set(names), key=str.casefold)
 
 
+def _plugin_versions(installed: list[str], lines: list[str]) -> list[dict[str, Any]]:
+    """Infer versions only from a jar filename or an explicit plugin-version log token."""
+    results: list[dict[str, Any]] = []
+    for filename in installed:
+        stem = filename
+        match = re.match(r"^(.+?)[-_](\\d+(?:\\.\\d+){1,3})(?:[-_].*)?$", stem)
+        alias = match.group(1) if match else stem
+        version = match.group(2) if match else None
+        source = "jar_filename" if version else None
+
+        if version is None:
+            version_pattern = re.compile(
+                r"\\b" + re.escape(alias) +
+                r"\\b\\s+(?:version\\s*)?v?(\\d+(?:\\.\\d+){1,3}(?:[-+][A-Za-z0-9.-]+)?)",
+                re.IGNORECASE,
+            )
+            for line in lines:
+                version_match = version_pattern.search(line)
+                if version_match:
+                    version = version_match.group(1)
+                    source = "explicit_startup_log_token"
+                    break
+
+        results.append({
+            "plugin_jar": filename,
+            "version": version,
+            "version_source": source or "not_found",
+        })
+    return results
+
+
 def _context_for_line(lines: list[str], line_number: int) -> list[str]:
     index = max(0, line_number - 1)
     start = max(0, index - 8)
@@ -185,6 +216,7 @@ def diagnose_java_warnings(sftp: SftpReader) -> dict[str, Any]:
         "status": "ok",
         "installed_plugin_count": len(installed),
         "installed_plugin_names": installed,
+        "plugin_versions": _plugin_versions(installed, lines),
         "java_warning_count": sum(
             item.get("occurrences", 1) for item in selected if item.get("severity") == "WARN"
         ),
