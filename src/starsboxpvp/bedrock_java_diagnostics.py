@@ -16,14 +16,14 @@ from .sftp_client import SftpError, SftpReader
 _MAX_CONFIG_BYTES = 64 * 1024
 _MAX_LOG_BYTES = 2 * 1024 * 1024
 _FRAME_RE = re.compile(
-    r"^\\s*at\\s+([A-Za-z_$][A-Za-z0-9_.$]*)\\.([A-Za-z_$][A-Za-z0-9_$<>]*)\\("
+    r"^\s*at\s+([A-Za-z_$][A-Za-z0-9_.$]*)\.([A-Za-z_$][A-Za-z0-9_$<>]*)\("
 )
 _EXCEPTION_RE = re.compile(
     r"(?<![A-Za-z0-9_$])"
-    r"((?:[A-Za-z_$][A-Za-z0-9_$]*\\.)*[A-Za-z_$][A-Za-z0-9_$]*(?:Exception|Error|Throwable))"
-    r"(?=[:\\s]|$)"
+    r"((?:[A-Za-z_$][A-Za-z0-9_$]*\.)*[A-Za-z_$][A-Za-z0-9_$]*(?:Exception|Error|Throwable))"
+    r"(?=[:\s]|$)"
 )
-_LEVEL_RE = re.compile(r"\\b(ERROR|SEVERE|WARN(?:ING)?|WARNING|INFO)\\b", re.IGNORECASE)
+_LEVEL_RE = re.compile(r"\b(ERROR|SEVERE|WARN(?:ING)?|WARNING|INFO)\b", re.IGNORECASE)
 
 
 def _mapping(value: Any) -> dict[str, Any]:
