@@ -16,12 +16,13 @@ from .sftp_client import SftpError, SftpReader
 _MAX_CONFIG_BYTES = 64 * 1024
 _MAX_LOG_BYTES = 2 * 1024 * 1024
 _FRAME_RE = re.compile(
-    r"^\s*at\s+([A-Za-z_$][A-Za-z0-9_.$]*)\.([A-Za-z_$][A-Za-z0-9_$<>]*)\("
+    r"^\s*at\s+(?:[A-Za-z0-9_.-]+/)?([A-Za-z_$][A-Za-z0-9_.$]*)\.([A-Za-z_$][A-Za-z0-9_$<>]*)\("
 )
 _EXCEPTION_RE = re.compile(
     r"(?<![A-Za-z0-9_$])"
-    r"((?:[A-Za-z_$][A-Za-z0-9_$]*\.)*[A-Za-z_$][A-Za-z0-9_$]*(?:Exception|Error|Throwable))"
-    r"(?=[:\s]|$)"
+    r"((?:[A-Za-z_$][A-Za-z0-9_$]*\.)*[A-Za-z_$][A-Za-z0-9_$]*(?:Exception|Error|Throwable)|Exception|Error|Throwable)"
+    r"(?=[:\s]|$)",
+    re.IGNORECASE,
 )
 _LEVEL_RE = re.compile(r"\b(ERROR|SEVERE|WARN(?:ING)?|WARNING|INFO)\b", re.IGNORECASE)
 
@@ -103,6 +104,10 @@ def _config_summaries(sftp: SftpReader) -> dict[str, Any]:
     remote = _mapping(geyser_root.get("remote"))
     geyser = {
         "status": geyser_status,
+        "top_level_keys": sorted(str(key) for key in geyser_root.keys())[:60],
+        "bedrock_section_keys": sorted(str(key) for key in bedrock.keys())[:40],
+        "remote_section_keys": sorted(str(key) for key in remote.keys())[:40],
+        "remote_section_type": "mapping" if isinstance(geyser_root.get("remote"), dict) else ("missing" if "remote" not in geyser_root else "other"),
         "bedrock_port": _safe_port(bedrock.get("port")),
         "bedrock_address_mode": _address_mode(bedrock.get("address")),
         "remote_port": _safe_port(remote.get("port")),
@@ -113,6 +118,7 @@ def _config_summaries(sftp: SftpReader) -> dict[str, Any]:
     }
     floodgate = {
         "status": floodgate_status,
+        "top_level_keys": sorted(str(key) for key in floodgate_root.keys())[:60],
         "key_file_configured": bool(floodgate_root.get("key-file-name")),
         "username_prefix_configured": bool(floodgate_root.get("username-prefix")),
         "replace_spaces": floodgate_root.get("replace-spaces") if isinstance(floodgate_root.get("replace-spaces"), bool) else None,
@@ -138,8 +144,11 @@ def _exception_context(log_text: str) -> list[dict[str, Any]]:
     for index, line in enumerate(lines):
         match = _EXCEPTION_RE.search(line)
         if not match:
-            continue
-        exception_type = match.group(1)
+            if not re.search(r"\\b(?:Exception|Caused by:)\\b", line, re.IGNORECASE):
+                continue
+            exception_type = "unclassified_exception"
+        else:
+            exception_type = match.group(1)
         key = (index + 1, exception_type)
         if key in seen:
             continue
@@ -199,12 +208,26 @@ def diagnose_bedrock_java(sftp: SftpReader) -> dict[str, Any]:
             if level in {"ERROR", "WARN"} and len(geyser_warning_lines) < 20:
                 geyser_warning_lines.append(number)
 
+    from .diagnostics import diagnose_text
+    classified = diagnose_text(log_text).to_dict()
+    java_findings = [
+        {
+            "severity": item["severity"],
+            "category": item["category"],
+            "count": item["count"],
+            "first_line": item["first_line"],
+        }
+        for item in classified.get("findings", [])
+        if item.get("category") in {"java_generic", "java_runtime", "paper_core", "plugin_load"}
+    ]
+
     return {
         "configurations": config,
         "log_context": {
             "status": "ok",
             "geyser_floodgate_event_counts": geyser_events,
             "geyser_floodgate_warning_line_numbers": geyser_warning_lines,
+            "java_related_findings": java_findings,
             "java_exceptions": _exception_context(log_text),
         },
         "privacy": "Only safe configuration metadata and Java class/method identifiers are returned; raw log lines, exception messages, IPs, player identifiers and key contents are withheld.",
