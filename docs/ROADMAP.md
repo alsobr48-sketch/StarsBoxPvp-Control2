@@ -14,7 +14,7 @@
 | إصدار السيرفر | Paper 1.21.11-133 / Minecraft 1.21.11 |
 | الإضافات | 14 إضافة محمّلة |
 | Gemini Function Calling | **نجح حيًا** على `gemini-3.8-flash` واستدعى `diagnose_server` |
-| تشغيل ChatGPT عبر GitHub | **نجح**؛ تحديث ملف الطلب المخصص أطلق Workflow وأعاد التقرير |
+| تشغيل ChatGPT عبر GitHub | **نجح**؛ يوجد مسار مباشر `RCON_DIAGNOSTICS_DIRECT` ينفذ `server.diagnostics` دون اعتماد على Gemini |
 | SFTP إلى MCServerHost | غير متحقق حيًا بعد؛ طبقة Paramiko واختبارات loopback موجودة |
 | النسخ الاحتياطي/إدارة الإضافات/الإعدادات | أدوات محلية واختبارات؛ لا تُنفّذ على السيرفر |
 | الكتابة وAPPLY والأوامر الإدارية | **مقفلة**؛ لا يوجد مسار إنتاجي للكتابة |
