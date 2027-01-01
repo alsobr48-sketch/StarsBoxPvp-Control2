@@ -38,11 +38,10 @@ class BedrockJavaDiagnosticsTests(unittest.TestCase):
 bedrock:
   address: "0.0.0.0"
   port: 19132
-remote:
+java:
   address: "auto"
   port: 25565
   auth-type: "floodgate"
-floodgate-key-file: "key.pem"
 debug-mode: false
 password: "GEYSER_SECRET_123"
 """
@@ -82,10 +81,10 @@ token: "FLOODGATE_SECRET_456"
         floodgate = result["configurations"]["floodgate"]
         self.assertEqual(geyser["status"], "ok")
         self.assertEqual(geyser["bedrock_port"], 19132)
-        self.assertEqual(geyser["remote_port"], 25565)
-        self.assertEqual(geyser["remote_address_mode"], "auto")
-        self.assertEqual(geyser["remote_auth_type"], "floodgate")
-        self.assertTrue(geyser["floodgate_key_file_configured"])
+        self.assertEqual(geyser["java_port"], 25565)
+        self.assertEqual(geyser["java_address_mode"], "auto")
+        self.assertEqual(geyser["java_auth_type"], "floodgate")
+        self.assertFalse(geyser["floodgate_key_file_explicitly_configured"])
         self.assertTrue(floodgate["key_file_configured"])
         self.assertTrue(floodgate["username_prefix_configured"])
         self.assertTrue(floodgate["replace_spaces"])
