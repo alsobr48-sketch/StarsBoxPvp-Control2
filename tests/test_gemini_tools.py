@@ -85,6 +85,19 @@ class GeminiReadOnlyAgentTests(unittest.TestCase):
         self.assertFalse(result["tool_calls"][0]["ok"])
         self.assertNotIn("hidden-value", json.dumps(result))
 
+    def test_oversized_tool_result_is_not_forwarded_to_gemini(self):
+        router = FakeRouter(("server.tps",))
+        router.dispatch = Mock(return_value={"data": "x" * (300 * 1024)})
+        agent = GeminiReadOnlyAgent(
+            router, api_key="fake-key",
+            opener=Mock(side_effect=[
+                response([{"functionCall": {"name": "get_server_tps", "args": {}}}]),
+                response([{"text": "The tool result exceeded the safe limit."}]),
+            ]),
+        )
+        result = agent.ask("Check TPS.")
+        self.assertFalse(result["tool_calls"][0]["ok"])
+
     def test_api_key_is_header_not_url(self):
         router = FakeRouter(("server.tps",))
         opener = Mock(side_effect=[response([{"text": "No call needed."}])])
