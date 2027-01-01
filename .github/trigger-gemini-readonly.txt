@@ -1,2 +1,2 @@
-RCON_DIAGNOSTICS_DIRECT
-إعادة التحقق بعد إصلاح Paper version pending: نفّذ server.diagnostics للقراءة فقط، وأعد player count دون أسماء، وTPS، والإصدار، والإضافات. لا Gemini، ولا كتابة أو تغييرات.
+SFTP_LOG_DIAGNOSTICS_DIRECT
+طلب فحص SFTP حي من ChatGPT: اتصل عبر SFTP باستخدام بصمة SSH المثبتة، اقرأ logs/latest.log فقط، وصنّف المشكلات. لا تعرض أسطر السجل الأصلية أو أسماء لاعبين أو عناوين IP؛ أعد التصنيفات والأعداد فقط. لا تفتح server.properties ولا قواعد البيانات ولا ملفات المفاتيح، ولا تنفذ أي كتابة أو تغيير أو RCON.
