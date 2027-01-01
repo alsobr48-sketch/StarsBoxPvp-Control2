@@ -144,7 +144,15 @@ class ReadOnlyToolRouter:
                 log_text = self._sftp.read_latest_log()
                 if len(log_text.encode("utf-8", errors="replace")) > _MAX_LOG_BYTES:
                     raise ToolDispatchError("latest.log exceeds the diagnostics size limit")
-                return ToolResult(tool, diagnose_text(log_text).to_dict()).to_dict()
+                # latest.log can contain player names, IP addresses, and other
+                # identifiers. GitHub Actions logs may be visible to repository
+                # collaborators; expose static findings/counts only and withhold
+                # each raw evidence line from the shared workflow output.
+                diagnostics = diagnose_text(log_text).to_dict()
+                for finding in diagnostics.get("findings", []):
+                    if isinstance(finding, dict):
+                        finding["evidence"] = "[original log evidence withheld]"
+                return ToolResult(tool, diagnostics).to_dict()
 
             if tool == "server.plugin_files":
                 if args:
