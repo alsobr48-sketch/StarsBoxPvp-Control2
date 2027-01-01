@@ -76,16 +76,16 @@ class MockRconServer:
                 packet_id, packet_type, payload = read_packet(stream)
                 if packet_type == 3:  # auth
                     if payload == TEST_PASSWORD:
-                        conn.sendall(encode(packet_id, 0, ""))
+                        conn.sendall(encode(packet_id, 2, ""))
                     else:
-                        conn.sendall(encode(-1, 0, ""))
+                        conn.sendall(encode(-1, 2, ""))
                         return
                 elif packet_type == 2:  # command
                     if payload == "":
                         conn.sendall(encode(packet_id, 2, ""))
                     else:
                         self.received_commands.append(payload)
-                        conn.sendall(encode(packet_id, 2, RESPONSES.get(payload, "mock-ok")))
+                        conn.sendall(encode(packet_id, 0, RESPONSES.get(payload, "mock-ok")))
         except (ConnectionError, OSError):
             pass
         finally:
