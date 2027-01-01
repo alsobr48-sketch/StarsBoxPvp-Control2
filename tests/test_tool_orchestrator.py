@@ -18,7 +18,7 @@ class FakeRcon:
 
     def execute_readonly(self, command):
         self.commands.append(command)
-        return {"list": "There are 1 players online", "tps": "20.0",
+        return {"list": "There are 1 of a max of 20 players online: Alice", "tps": "20.0",
                 "version": "Paper mock", "plugins": "Plugins (1): Test"}[command]
 
 
@@ -56,6 +56,13 @@ class ReadOnlyRouterTests(unittest.TestCase):
     def test_fixed_tool_inventory(self):
         self.assertEqual(len(self.router.available_tools()), 8)
         self.assertNotIn("server.execute", self.router.available_tools())
+
+    def test_players_result_exposes_count_without_names(self):
+        result = self.router.dispatch("server.players")
+        self.assertEqual(result["data"]["online_player_count"], 1)
+        self.assertTrue(result["data"]["player_names_withheld"])
+        self.assertNotIn("Alice", str(result))
+        self.assertEqual(self.rcon.commands, ["list"])
 
     def test_rcon_reads_use_only_fixed_commands(self):
         self.assertIn("20.0", self.router.dispatch("server.tps")["data"]["response"])
