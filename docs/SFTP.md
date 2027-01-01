@@ -1,18 +1,27 @@
 # StarsBoxPvp — نظام SFTP الآمن
 
-## الحالة
+## الحالة الحالية
 
-طبقة SFTP مكتملة ومختبَرة محليًا بثلاث طرق: Transport وهمي في الذاكرة،
-وخادم Paramiko SSH/SFTP حقيقي على loopback داخل الاختبارات.
-**لم ينجح اتصال SFTP الحي بعد.** جرت محاولة فعلية عبر [GitHub Actions run #53184949477](https://github.com/alsobr48-sketch/StarsBoxPvp-Control2/actions/runs/53184949477)، لكن GitHub Runner قدّم قيمًا فارغة لجميع متطلبات SFTP: `MC_SFTP_HOST`, `MC_SFTP_PORT`, `MC_SFTP_USERNAME`, `MC_SFTP_HOST_KEY_SHA256`, `MC_SFTP_PASSWORD`. لذلك فشل الفحص المسبق قبل فتح اتصال SSH، ولم تتم مصادقة أو قراءة ملف. نجاح RCON الحي لا يعني أن SFTP متصل.
+نجح أول اتصال SFTP حي في [GitHub Actions run #53187861573](https://github.com/alsobr48-sketch/StarsBoxPvp-Control2/actions/runs/53187861573).
+استُخرج مفتاح الخادم العام من `15.204.197.180:2022` عبر TOFU، بخوارزمية `ssh-ed25519`،
+ثم استُخدمت بصمته للتحقق من الاتصال الثاني قبل المصادقة وقراءة `logs/latest.log`.
+هذه بصمة TOFU رصدها GitHub Runner وليست مصادقة مستقلة من MCServerHost؛ ينبغي مقارنتها مع دعم المزود عند توفر تأكيد رسمي.
+
+نتيجة القراءة الحية: 245 سطرًا، منها 222 INFO و22 WARN وسطر UNKNOWN واحد.
+لم تُعرض أسطر السجل الأصلية؛ حُجبت الأدلة النصية لتجنب كشف أسماء اللاعبين أو عناوين IP.
+البصمة الحالية محفوظة في `config/sftp_host_key_sha256.txt` ويستخدمها الـWorkflow كمرجع ثابت في الاتصالات اللاحقة.
+إذا غيّر المزود مفتاح SSH، سيرفض الاتصال حتى تُراجع البصمة وتُحدّث يدويًا.
 
 ## تشغيل فحص SFTP المباشر من ChatGPT
 
-بعد إضافة المتغيرات `MC_SFTP_HOST`, `MC_SFTP_PORT`, `MC_SFTP_USERNAME`, `MC_SFTP_HOST_KEY_SHA256`
-والسر `MC_SFTP_PASSWORD` إلى GitHub Actions، يستطيع ChatGPT إعادة طلب فحص مباشر من خلال أول سطر
-`SFTP_LOG_DIAGNOSTICS_DIRECT` في `.github/trigger-gemini-readonly.txt`.
-يشغّل GitHub Actions قراءة `logs/latest.log` فقط عبر SFTP مع تثبيت بصمة المضيف،
-ثم يعيد التصنيفات والأعداد دون إظهار أسطر السجل الأصلية؛ قد تحتوي الأسطر أسماء لاعبين أو عناوين IP.
+تحتاج Variables التالية: `MC_SFTP_HOST`, `MC_SFTP_PORT`, `MC_SFTP_USERNAME`،
+وSecret واحد هو `MC_SFTP_PASSWORD`. تُحمّل بصمة المضيف المثبتة من
+`config/sftp_host_key_sha256.txt` داخل المستودع، ولا يلزم متغير GitHub باسم
+`MC_SFTP_HOST_KEY_SHA256`.
+
+عند وجود `SFTP_LOG_DIAGNOSTICS_DIRECT` في أول سطر من
+`.github/trigger-gemini-readonly.txt`، يقرأ GitHub Actions ملف
+`logs/latest.log` فقط، ويعيد التصنيفات والأعداد دون أسطر السجل الأصلية.
 هذا المسار لا يستدعي Gemini ولا يفتح أي صلاحية كتابة.
 
 ## الفصل بين القراءة والكتابة
@@ -38,15 +47,15 @@
 
 ## هوية خادم SSH (Host Key Verification)
 
-- يرفض الـ Transport إنشاء اتصال ما لم يُهيأ قبل أي سوكيت إما بصمة مثبتة `SHA256:...`
-  و/أو ملف `known_hosts`. لا يوجد قبول تلقائي لأي مفتاح (لا TOFU).
-- البصمة المثبتة موثوقة دائمًا عند تقديمها وتُقارن بمقارنة ثابتة الزمن، مع تطبيع
-  تمثيل مفاتيح RSA بصيغتي `rsa-sha2-256/512` إلى بصمة OpenSSH القياسية (`ssh-rsa`)
-  قبل الهاش — وإلا رُفض مفتاح RSA صحيح قُدّم بخوارزمية SHA2.
-- احصل على البصمة المتوقعة من قناة موثوقة (لوحة MCServerHost/دعمها)، وقارنها أيضًا
-  بأداة خارجية (`ssh-keygen -lf`) قبل حفظها مستقبلًا في متغير `MC_SFTP_HOST_KEY_SHA256`.
-- الوكيل والاكتشاف التلقائي للمفاتيح معطّلان (`allow_agent=False`, `look_for_keys=False`)؛
-  الاعتماد يأتي صراحة من Secret أو ملف مفتاح محدد بالاسم.
+- يرفض الـ Transport إنشاء اتصال ما لم يُهيأ قبل أي سوكيت ببصمة مثبتة `SHA256:...`
+  و/أو ملف `known_hosts`. لا يفعّل الـTransport قبولًا تلقائيًا للمفاتيح.
+- بصمة TOFU الحالية رُصدت من GitHub Runner في أول اتصال ثم استُخدمت للتحقق من جلسة SFTP
+  التي نجحت في القراءة. لم يؤكدها MCServerHost عبر قناة مستقلة بعد؛ لذلك تظل مخاطرة
+  الاعتراض أثناء اكتساب البصمة الأولى قائمة.
+- البصمة المثبتة محفوظة في `config/sftp_host_key_sha256.txt` ويجب تحديثها فقط بعد
+  التحقق من أي تغيير في مفتاح المضيف مع MCServerHost.
+- الوكيل والاكتشاف التلقائي لمفاتيح العميل معطّلان (`allow_agent=False`, `look_for_keys=False`)؛
+  الاعتماد يأتي صراحة من كلمة المرور الموجودة في GitHub Secret.
 
 ## حدود الحجم وإعادة المحاولة
 
