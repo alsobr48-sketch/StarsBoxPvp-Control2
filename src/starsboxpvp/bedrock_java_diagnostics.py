@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import re
 from typing import Any
+from pathlib import PurePosixPath
 
 import yaml
 
@@ -73,6 +74,42 @@ def _read_yaml_config(sftp: SftpReader, directory: str | None) -> tuple[str, dic
     return "ok", parsed
 
 
+def _key_file_metadata(
+    sftp: SftpReader, directory: str | None, floodgate_root: dict[str, Any]
+) -> dict[str, Any]:
+    """Inspect only metadata for Floodgate's configured key file; never read bytes."""
+    configured_name = floodgate_root.get("key-file-name")
+    if directory is None or not isinstance(configured_name, str) or not configured_name.strip():
+        return {"status": "not_configured", "size_bytes": None}
+
+    name = configured_name.strip()
+    relative = PurePosixPath(name)
+    if (
+        name in {".", ".."}
+        or "\\\\" in name
+        or "\\x00" in name
+        or relative.is_absolute()
+        or len(relative.parts) != 1
+        or any(part in {"", ".", ".."} for part in relative.parts)
+    ):
+        return {"status": "unsafe_key_filename", "size_bytes": None}
+
+    try:
+        entry = sftp.stat(f"plugins/{directory}/{name}")
+    except (SftpError, OSError):
+        return {"status": "missing_or_unreadable", "size_bytes": None}
+
+    if getattr(entry, "is_symlink", False):
+        return {"status": "symlink_rejected", "size_bytes": None}
+    if getattr(entry, "is_directory", False):
+        return {"status": "not_a_regular_file", "size_bytes": None}
+    size = getattr(entry, "size", None)
+    return {
+        "status": "present_regular_file",
+        "size_bytes": size if isinstance(size, int) and size >= 0 else None,
+    }
+
+
 def _first_directory(entries: list[Any], candidates: tuple[str, ...]) -> str | None:
     by_lower = {
         str(entry.path).casefold(): str(entry.path)
@@ -117,10 +154,13 @@ def _config_summaries(sftp: SftpReader) -> dict[str, Any]:
         "debug_mode": geyser_root.get("debug-mode") if isinstance(geyser_root.get("debug-mode"), bool) else None,
         "floodgate_key_file_explicitly_configured": bool(geyser_root.get("floodgate-key-file")),
     }
+    key_file_metadata = _key_file_metadata(sftp, floodgate_dir, floodgate_root)
     floodgate = {
         "status": floodgate_status,
         "top_level_keys": sorted(str(key) for key in floodgate_root.keys())[:60],
         "key_file_configured": bool(floodgate_root.get("key-file-name")),
+        "key_file_metadata_status": key_file_metadata["status"],
+        "key_file_size_bytes": key_file_metadata["size_bytes"],
         "username_prefix_configured": bool(floodgate_root.get("username-prefix")),
         "replace_spaces": floodgate_root.get("replace-spaces") if isinstance(floodgate_root.get("replace-spaces"), bool) else None,
     }
@@ -128,10 +168,12 @@ def _config_summaries(sftp: SftpReader) -> dict[str, Any]:
     if geyser_status != "ok":
         assessment = "Geyser configuration was not available for a complete check."
     elif geyser["java_auth_type"] == "floodgate":
-        if floodgate_status == "ok" and floodgate["key_file_configured"]:
-            assessment = "Geyser Java authentication is set to Floodgate and the Floodgate plugin config names a key file. On a same-server Geyser-Spigot/Floodgate setup, Geyser can auto-load that plugin key; key contents were not opened or compared."
+        if floodgate_status == "ok" and floodgate["key_file_metadata_status"] == "present_regular_file":
+            assessment = "Geyser Java authentication is set to Floodgate and the configured Floodgate key file exists as a regular file. Its contents were not opened or compared."
+        elif floodgate_status == "ok" and floodgate["key_file_metadata_status"] == "not_configured":
+            assessment = "Geyser requests Floodgate authentication, but Floodgate does not name a key file."
         else:
-            assessment = "Geyser requests Floodgate authentication, but the Floodgate config/key-file indicator is missing or unreadable."
+            assessment = "Geyser requests Floodgate authentication, but the configured key file is missing, unreadable, unsafe, or not a regular file."
     elif geyser["java_auth_type"] in {"online", "offline"}:
         assessment = "Geyser Java authentication is set to " + geyser["java_auth_type"] + ", not Floodgate. Bedrock users will not use Floodgate authentication with this setting."
     else:
