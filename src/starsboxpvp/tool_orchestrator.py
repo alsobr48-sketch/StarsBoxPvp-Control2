@@ -6,6 +6,7 @@ are injected by the caller; constructing the router performs no I/O.
 from __future__ import annotations
 
 from dataclasses import dataclass
+import re
 from pathlib import PurePosixPath
 from typing import Any
 
@@ -79,7 +80,22 @@ class ReadOnlyToolRouter:
                 raise ToolDispatchError("RCON client is not configured")
             command, operation = rcon_commands[tool]
             self._require_read(operation)
-            return ToolResult(tool, {"response": self._rcon.execute_readonly(command)}).to_dict()
+            response = self._rcon.execute_readonly(command)
+            if tool == "server.players":
+                # This repository is public. Never expose player names/identifiers
+                # in Actions logs or model prompts; retain only a parsed count.
+                match = re.search(
+                    r"\bThere are\s+(\d+)\s+(?:of a max of \d+\s+)?players? online\b",
+                    response,
+                    re.IGNORECASE,
+                )
+                count = int(match.group(1)) if match else None
+                return ToolResult(tool, {
+                    "online_player_count": count,
+                    "player_names_withheld": True,
+                    "count_parsed": count is not None,
+                }).to_dict()
+            return ToolResult(tool, {"response": response}).to_dict()
 
         if tool not in {"server.latest_log_diagnostics", "server.plugin_files", "server.read_file"}:
             raise ToolDispatchError("tool is not on the read-only allowlist")
