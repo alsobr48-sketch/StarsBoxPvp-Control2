@@ -42,7 +42,7 @@ DENIED_COMMANDS: frozenset[str] = frozenset(
 
 _PACKET_AUTH = 3
 _PACKET_COMMAND = 2
-_PACKET_AUTH_RESPONSE = 0
+_PACKET_AUTH_RESPONSE = 2  # SERVERDATA_AUTH_RESPONSE
 _MIN_PACKET_SIZE = 10
 _MAX_PACKET_SIZE = 8192
 _MAX_RESPONSE_PACKETS = 64
@@ -219,7 +219,7 @@ class RconClient:
         total = 0
         for _ in range(_MAX_RESPONSE_PACKETS):
             packet_id, packet_type, payload = self._reader.read_packet()
-            if packet_type != _PACKET_COMMAND:
+            if packet_type != 0:  # SERVERDATA_RESPONSE_VALUE
                 continue
             if packet_id == sentinel_id:
                 return "".join(parts).strip("\x00").strip()
