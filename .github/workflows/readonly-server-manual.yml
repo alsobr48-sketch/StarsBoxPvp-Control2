@@ -30,14 +30,6 @@ jobs:
     timeout-minutes: 5
     env:
       PYTHONPATH: src
-      MC_RCON_HOST: ${{ vars.MC_RCON_HOST }}
-      MC_RCON_PORT: ${{ vars.MC_RCON_PORT }}
-      MC_RCON_PASSWORD: ${{ secrets.MC_RCON_PASSWORD }}
-      MC_SFTP_HOST: ${{ vars.MC_SFTP_HOST }}
-      MC_SFTP_PORT: ${{ vars.MC_SFTP_PORT }}
-      MC_SFTP_USERNAME: ${{ vars.MC_SFTP_USERNAME }}
-      MC_SFTP_HOST_KEY_SHA256: ${{ vars.MC_SFTP_HOST_KEY_SHA256 }}
-      MC_SFTP_PASSWORD: ${{ secrets.MC_SFTP_PASSWORD }}
     steps:
       - name: Download repository files through GitHub API
         env:
@@ -81,14 +73,28 @@ jobs:
           python-version: "3.12"
       - name: Install pinned dependencies
         run: python -m pip install -r requirements-dev.txt
-      - name: Run one read-only operation
+      - name: Run one RCON read-only operation
+        if: inputs.tool == 'server.players' || inputs.tool == 'server.tps' || inputs.tool == 'server.version' || inputs.tool == 'server.plugins'
         env:
-          SELECTED_TOOL: ${{ inputs.tool }}
+          MC_RCON_HOST: ${{ vars.MC_RCON_HOST }}
+          MC_RCON_PORT: ${{ vars.MC_RCON_PORT }}
+          MC_RCON_PASSWORD: ${{ secrets.MC_RCON_PASSWORD }}
+        run: |
+          set -euo pipefail
+          python -m starsboxpvp.readonly_server --tool "${{ inputs.tool }}"
+      - name: Run one SFTP read-only operation
+        if: inputs.tool == 'server.latest_log_diagnostics' || inputs.tool == 'server.plugin_files' || inputs.tool == 'server.read_file'
+        env:
+          MC_SFTP_HOST: ${{ vars.MC_SFTP_HOST }}
+          MC_SFTP_PORT: ${{ vars.MC_SFTP_PORT }}
+          MC_SFTP_USERNAME: ${{ vars.MC_SFTP_USERNAME }}
+          MC_SFTP_HOST_KEY_SHA256: ${{ vars.MC_SFTP_HOST_KEY_SHA256 }}
+          MC_SFTP_PASSWORD: ${{ secrets.MC_SFTP_PASSWORD }}
           SELECTED_PATH: ${{ inputs.path }}
         run: |
           set -euo pipefail
-          if [[ "$SELECTED_TOOL" == "server.read_file" ]]; then
-            python -m starsboxpvp.readonly_server --tool "$SELECTED_TOOL" --path "$SELECTED_PATH"
+          if [[ "${{ inputs.tool }}" == "server.read_file" ]]; then
+            python -m starsboxpvp.readonly_server --tool "${{ inputs.tool }}" --path "$SELECTED_PATH"
           else
-            python -m starsboxpvp.readonly_server --tool "$SELECTED_TOOL"
+            python -m starsboxpvp.readonly_server --tool "${{ inputs.tool }}"
           fi
