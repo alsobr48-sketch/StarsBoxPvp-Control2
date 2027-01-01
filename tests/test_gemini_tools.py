@@ -78,6 +78,21 @@ class GeminiReadOnlyAgentTests(unittest.TestCase):
                          if item["name"] == "read_server_text_file")
         self.assertEqual(path_tool["parameters"]["required"], ["path"])
 
+    def test_combined_diagnostic_function_is_declared_and_routed(self):
+        router = FakeRouter(("server.diagnostics",))
+        agent = GeminiReadOnlyAgent(
+            router, api_key="fake-key",
+            opener=Mock(side_effect=[
+                response([{"functionCall": {"name": "diagnose_server", "args": {}}}]),
+                response([{"text": "The server diagnostic completed."}]),
+            ]),
+        )
+        declarations = {item["name"] for item in agent._declarations()}
+        self.assertEqual(declarations, {"diagnose_server"})
+        result = agent.ask("Run one combined server diagnostic.")
+        self.assertEqual(router.calls, [("server.diagnostics", {})])
+        self.assertEqual(result["tool_calls"], [{"function": "diagnose_server", "ok": True}])
+
     def test_function_call_is_routed_then_summarized(self):
         router = FakeRouter(("server.tps",))
         agent = GeminiReadOnlyAgent(
