@@ -81,19 +81,19 @@ def run_question(question: str) -> dict[str, object]:
     try:
         rcon_names = ("MC_RCON_HOST", "MC_RCON_PORT", "MC_RCON_PASSWORD")
         rcon_values = [os.environ.get(name, "").strip() for name in rcon_names]
-        if any(rcon_values) and not all(rcon_values):
+        if rcon_values[2] and not all(rcon_values):
             raise ValueError("RCON configuration is incomplete.")
-        if all(rcon_values):
+        if rcon_values[2]:
             rcon = RconClient(rcon_values[0], _port("MC_RCON_PORT"), rcon_values[2], timeout=10)
             rcon.connect()
 
         sftp_names = ("MC_SFTP_HOST", "MC_SFTP_PORT", "MC_SFTP_USERNAME",
                       "MC_SFTP_HOST_KEY_SHA256", "MC_SFTP_PASSWORD")
         sftp_values = [os.environ.get(name, "").strip() for name in sftp_names]
-        if any(sftp_values) and not all(sftp_values):
+        if sftp_values[4] and not all(sftp_values):
             raise ValueError("SFTP configuration is incomplete.")
         sftp_reader = None
-        if all(sftp_values):
+        if sftp_values[4]:
             sftp_transport = ParamikoSftpTransport(
                 host=sftp_values[0], port=_port("MC_SFTP_PORT"),
                 username=sftp_values[2], password=sftp_values[4],
