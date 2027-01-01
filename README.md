@@ -3,7 +3,7 @@
 # StarsBoxPvp
 
 نظام تحكم ومراقبة آمن لسيرفر Minecraft **Paper 1.21.11** (Java 21) المستضاف على **MCServerHost**،
-يجعل هذا المستودع مركز التحكم والإصدارات والاختبارات وإدارة السيرفر مستقبلًا عبر **SFTP** و**RCON**
+يجعل هذا المستودع مركز التحكم والإصدارات والاختبارات وإدارة القراءة الحية للسيرفر عبر **RCON**، مع طبقة **SFTP** جاهزة للاختبار
 باستخدام **GitHub Actions** — بأقل صلاحيات، ودون أي كلمة مرور داخل المستودع، وبدون Self-hosted Runner.
 
 > 🛡️ **الحالة المتحققة في 1 يناير 2027:** نجح اتصال RCON الحي من GitHub Actions، ونفّذ Gemini
@@ -54,7 +54,7 @@ StarsBoxPvp/
 │   ├── security_gate.py                ← READ / STAGE / APPLY(مقفل)
 │   ├── path_policy.py                  ← سياسة مسارات ومنع Traversal
 │   ├── sftp_client.py                  ← SFTP Reader + Writer مقفل + بصمة مضيف
-│   ├── sftp_paramiko.py                ← Transport حي (مرحلة مستقبلية فقط)
+│   ├── sftp_paramiko.py                ← Transport Paramiko مع تثبيت مفتاح المضيف (لم يُتحقق حيًا بعد)
 │   ├── rcon_client.py                  ← RCON ببروتوكول كامل وقائمة بيضاء
 │   ├── gemini_tools.py                 ← Gemini Function Calling للقراءة فقط
 │   ├── tool_orchestrator.py            ← موجّه RCON/SFTP ثابت ومحدود
@@ -79,37 +79,56 @@ StarsBoxPvp/
 
 ---
 
-## الإعداد في GitHub (بسيط، بلا أوامر معقدة)
+## إعداد GitHub والتشغيل الحي
 
-### 1) أضف متغيرات الاتصال في GitHub
+إعداد RCON وGemini موجود ويعمل في وضع القراءة فقط. لا تعِد إنشاء الأسرار الموجودة ولا تنسخ قيمها إلى المستودع أو المحادثة.
 
-المشروع موجود بالفعل في المستودع والفرع main بعد دمج PR #1. من **Settings ← Secrets and variables ← Actions ← Variables ← New repository variable** أضِف:
+### 1) Variables (غير سرية)
 
-| المتغير | المصدر |
+افتح **Settings ← Secrets and variables ← Actions ← Variables**.
+
+| المتغير | متى تحتاجه |
 |---|---|
-| `MC_SFTP_HOST` | مضيف SFTP من لوحة MCServerHost (بدون `http://`) |
-| `MC_SFTP_PORT` | منفذ SFTP من اللوحة (قد لا يكون 22) |
-| `MC_RCON_HOST` | مضيف RCON من اللوحة |
-| `MC_RCON_PORT` | منفذ RCON من اللوحة |
+| `MC_RCON_HOST` | مطلوب لفحص RCON الحي |
+| `MC_RCON_PORT` | مطلوب لفحص RCON الحي؛ استخدم منفذ RCON الذي أعطته لوحة MCServerHost، وليس منفذ اللاعبين |
+| `GEMINI_MODEL` | اختياري؛ الافتراضي `gemini-3.8-flash` |
+| `MC_SFTP_HOST` | عند إعداد SFTP |
+| `MC_SFTP_PORT` | عند إعداد SFTP |
+| `MC_SFTP_USERNAME` | عند إعداد SFTP |
+| `MC_SFTP_HOST_KEY_SHA256` | عند إعداد SFTP؛ بصمة SSH موثوقة تم التحقق منها، لا تخمّنها |
+| `ENABLE_SCHEDULED_CHECKS` | اختياري؛ اتركه غائبًا لتعطيل المراقبة المجدولة |
 
-التفاصيل الكاملة (وبوابة المجدول والأسرار المستقبلية) في
-[`docs/GITHUB_VARIABLES_AND_SECRETS.md`](docs/GITHUB_VARIABLES_AND_SECRETS.md).
+### 2) Secrets (سرية)
 
-- **لا تضع كلمات مرورًا في Variables أبدًا** — والمرحلة الحالية لا تحتاج أي Secret إطلاقًا.
-- `ENABLE_SCHEDULED_CHECKS` غائب افتراضيًا = المجدول معطّل. لا تضِفه إلا عند رغبتك الصريحة.
+من **Settings ← Secrets and variables ← Actions ← Secrets**.
 
-### 2) شغّل فحص الاتصال يدويًا
+| السر | الاستخدام |
+|---|---|
+| `MC_RCON_PASSWORD` | مصادقة RCON لأدوات القراءة المسموحة |
+| `GEMINI_API_KEY` | Gemini Function Calling والتشخيص الحي |
+| `MC_SFTP_PASSWORD` | مطلوب فقط عند اختبار SFTP؛ لا يُستخدم في فحص RCON |
 
-**Actions ← Phase 1 — Connectivity Test** (أو **Monitor — Manual connectivity check**) ← **Run workflow**.
+لا تضع أي قيمة سرية في README أو ملفات المشروع. لا تحتاج إلى تغيير الأسرار التي تعمل حاليًا.
 
-- `✓ مفتوح` = المنفذ قابل للوصول TCP من GitHub. السجلات لا تعرض المضيف/المنفذ إطلاقًا.
-- أخطاء الإعدادات تسمي المتغير الناقص فقط؛ أخطاء الشبكة مصنّفة (DNS/رفض/مهلة) دون تفاصيل مسرّبة.
-- RCON يُغلق فورًا بعد TCP دون أي حزمة — ظهور اتصال قصير في سجل السيرفر متوقع في هذه المرحلة.
+### 3) فحص حالة السيرفر الحية
 
-### 3) تفعيل المجدول (اختياري)
+افتح **Actions ← StarsBoxPvp — Manual read-only server tools ← Run workflow** ثم اختر:
 
-أضِف Variable باسم `ENABLE_SCHEDULED_CHECKS` وقيمة `true` بالضبط فقط عند الرغبة بفحص كل 5 دقائق.
-للبوابات المزدوجة والتفاصيل انظر [`docs/OPERATIONS.md`](docs/OPERATIONS.md).
+- `server.diagnostics`: فحص واحد يجمع عدد اللاعبين فقط، وTPS، وإصدار Paper، وقائمة الإضافات.
+- `server.players` أو `server.tps` أو `server.version` أو `server.plugins`: قراءة منفردة.
+- `ai.ask`: سؤال طبيعي يوجهه Gemini إلى أدوات القراءة المسموحة.
+  
+يمكن لـChatGPT أيضًا بدء التشخيص بتحديث الملف المخصص `.github/trigger-gemini-readonly.txt`؛ لا تحتاج إلى الضغط على Run workflow لذلك المسار.
+
+**آخر فحص حي ناجح:** [Actions run #53179539209](https://github.com/alsobr48-sketch/StarsBoxPvp-Control2/actions/runs/53179539209). أعاد لاعبًا واحدًا، وTPS ‏20.0 في الفترات الثلاث، وPaper 1.21.11-133، و14 إضافة.
+
+### 4) فحص TCP القديم (اختياري)
+
+**Phase 1 — Connectivity Test** و**Monitor — Manual connectivity check** يفحصان فتح المنفذ فقط. لا يصادقان عبر RCON ولا ينفذان أوامر؛ نجاحهما لا يغني عن `server.diagnostics`.
+
+### 5) حالة SFTP
+
+طبقة SFTP موجودة ومختبرة على loopback، لكن لا يوجد حتى الآن إثبات اتصال حي بحساب MCServerHost. لا تشغّلها قبل التأكد من بصمة SSH ووجود Variables وSecret الصحيحة. لا يعني نجاح RCON أن SFTP مضبوط.
 
 ---
 
@@ -147,7 +166,7 @@ PYTHONPATH=src python3 -m starsboxpvp.config_manager diff old.yml new.yml
 
 ## الأمان باختصار
 
-- لا أسرار داخل المستودع؛ الإعدادات من Variables (غير سرية) والأسرار مستقبلًا من Secrets فقط.
+- لا أسرار داخل المستودع؛ قيم الاتصال غير السرية في Variables، ومفاتيح/كلمات المرور المستخدمة حاليًا في GitHub Secrets فقط.
 - أقل صلاحيات GitHub (`contents: read`)، ومهلات لكل Job، ومنع تداخل، ولا Artifacts تحمل أسرارًا.
 - بوابة READ/STAGE/APPLY: الافتراضي READ، وAPPLY لا يُفتح بمتغير بيئة ولا بملف مستودع إطلاقًا.
 - قائمة سماح مسارات تمنع Traversal والمطلق؛ وبصمة مضيف SSH مثبتة ضد MITM؛
@@ -174,9 +193,8 @@ PYTHONPATH=src python3 -m starsboxpvp.config_manager diff old.yml new.yml
 
 ## الخطوة التالية
 
-1. أضف متغيرات الاتصال الأربعة من لوحة MCServerHost إلى GitHub Variables.
-2. شغّل فحص الاتصال اليدوي واحصل على `✓` للمنفذين (أو للمنفذ المطلوب).
-3. راجِع النتيجة (آمنة للمشاركة) — عندها فقط تُفتح مرحلة المصادقة للقراءة فقط بموافقة منفصلة:
-   بصمة مضيف مثبتة + أسرار + قراءة `latest.log` وأوامر RCON الأربعة الحية مرة واحدة تحت إشراف.
+1. RCON وGemini يعملان للقراءة الحية؛ استخدم `server.diagnostics` لمراجعة الحالة.
+2. المتبقي هو التحقق الحي من SFTP ببصمة SSH موثوقة وبيانات الدخول المخصصة له.
+3. النسخ الاحتياطي الإنتاجي وتعديلات الملفات والإضافات وAPPLY مراحل منفصلة لم تُفتح بعد.
 
-**تم بالفعل تنفيذ قراءة RCON الحية بنجاح.** الخطوة التالية (غير مفعّلة بعد) هي فحص SFTP الحي ثم بناء مسار كتابة مستقل مع نسخ احتياطية وموافقة منفصلة؛ لا تنفّذ أي كتابة من هذا الإصدار.
+**لا توجد أوامر إدارة أو كتابة ملفات مفعّلة في هذا الإصدار.**
