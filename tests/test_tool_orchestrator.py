@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import sys
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
@@ -62,7 +63,7 @@ class ReadOnlyRouterTests(unittest.TestCase):
         self.router = ReadOnlyToolRouter(gate=SafetyGate(), rcon=self.rcon, sftp=self.sftp)
 
     def test_fixed_tool_inventory(self):
-        self.assertEqual(len(self.router.available_tools()), 9)
+        self.assertEqual(len(self.router.available_tools()), 10)
         self.assertNotIn("server.execute", self.router.available_tools())
 
     def test_players_result_exposes_count_without_names(self):
@@ -127,6 +128,17 @@ class ReadOnlyRouterTests(unittest.TestCase):
         self.assertEqual(result["mode"], "read-only")
         self.assertIn("findings", result["data"])
         self.assertNotIn("content", result["data"])
+
+    def test_bedrock_java_diagnostics_is_allowlisted_and_read_only(self):
+        with patch(
+            "starsboxpvp.bedrock_java_diagnostics.diagnose_bedrock_java",
+            return_value={"privacy": "safe"},
+        ) as diagnose:
+            result = self.router.dispatch("server.bedrock_java_diagnostics")
+        self.assertEqual(result["mode"], "read-only")
+        self.assertEqual(result["data"], {"privacy": "safe"})
+        diagnose.assert_called_once_with(self.sftp)
+        self.assertIn("server.bedrock_java_diagnostics", self.router.available_tools())
 
     def test_latest_log_diagnostics_withholds_player_identifiers_and_ip_evidence(self):
         result = self.router.dispatch("server.latest_log_diagnostics")
