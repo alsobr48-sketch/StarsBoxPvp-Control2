@@ -100,6 +100,7 @@ class WorkflowContractTests(unittest.TestCase):
         self.assertIn("server.java_warning_diagnostics", text)
         self.assertIn("server.read_file", text)
         self.assertIn("server.diagnostics", text)
+        self.assertIn("server.full_diagnostics", text)
         self.assertNotIn("shell.exec", text)
         self.assertNotIn("server.stop", text)
         job_env = text.split("    steps:", 1)[0]
@@ -124,6 +125,21 @@ class WorkflowContractTests(unittest.TestCase):
         self.assertIn("trap", gemini_step)
         self.assertIn("secrets.MC_RCON_PASSWORD", gemini_step)
         self.assertIn("secrets.MC_SFTP_PASSWORD", gemini_step)
+
+    def test_chatgpt_push_request_can_run_combined_full_diagnostics_without_gemini(self):
+        text = read(".github/workflows/readonly-server-manual.yml")
+        self.assertIn("FULL_SERVER_DIAGNOSTICS_DIRECT", text)
+        direct = text.split(
+            "- name: Run ChatGPT-triggered combined full server diagnostic", 1
+        )[1].split("- name: Run one combined full server diagnostic", 1)[0]
+        self.assertIn("secrets.MC_RCON_PASSWORD", direct)
+        self.assertIn("secrets.MC_SFTP_PASSWORD", direct)
+        self.assertIn("steps.sftp_host_key_pin.outputs.sha256", direct)
+        self.assertIn("--tool server.full_diagnostics", direct)
+        self.assertNotIn("GEMINI_API_KEY", direct)
+        self.assertEqual(
+            text.count("steps.chatgpt_request.outputs.mode != 'FULL_SERVER_DIAGNOSTICS_DIRECT'"), 2
+        )
 
     def test_chatgpt_push_request_can_run_direct_sftp_without_gemini(self):
         text = read(".github/workflows/readonly-server-manual.yml")
