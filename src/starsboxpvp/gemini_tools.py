@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import os
+import stat
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote
 from urllib.request import Request, urlopen
@@ -45,6 +46,38 @@ _FUNCTIONS = {
 }
 
 
+def _load_api_key(api_key: str | None) -> str:
+    """Load the key from an explicit value, a restricted file, or the environment."""
+    if api_key is not None:
+        return api_key.strip()
+
+    key_file = os.environ.get("GEMINI_API_KEY_FILE", "").strip()
+    if key_file:
+        flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+        try:
+            descriptor = os.open(key_file, flags)
+        except OSError:
+            raise GeminiToolError("GEMINI_API_KEY_FILE could not be opened safely.") from None
+        try:
+            with os.fdopen(descriptor, "rb") as handle:
+                metadata = os.fstat(handle.fileno())
+                if not stat.S_ISREG(metadata.st_mode) or metadata.st_size > 4096:
+                    raise GeminiToolError("GEMINI_API_KEY_FILE must be a regular file no larger than 4 KiB.")
+                raw = handle.read(4097)
+        except GeminiToolError:
+            raise
+        except OSError:
+            raise GeminiToolError("GEMINI_API_KEY_FILE could not be read safely.") from None
+        if len(raw) > 4096:
+            raise GeminiToolError("GEMINI_API_KEY_FILE exceeds the 4 KiB safety limit.")
+        try:
+            return raw.decode("utf-8").strip()
+        except UnicodeDecodeError:
+            raise GeminiToolError("GEMINI_API_KEY_FILE must contain UTF-8 text.") from None
+
+    return os.environ.get("GEMINI_API_KEY", "").strip()
+
+
 class GeminiToolError(RuntimeError):
     """Safe Gemini tool-calling error without credential or response-body leakage."""
 
@@ -62,7 +95,7 @@ class GeminiReadOnlyAgent:
         opener: Callable[..., Any] = urlopen,
     ) -> None:
         self._router = router
-        self._api_key = (api_key if api_key is not None else os.getenv("GEMINI_API_KEY", "")).strip()
+        self._api_key = _load_api_key(api_key)
         self.model = (model or os.getenv("GEMINI_MODEL") or _DEFAULT_MODEL).strip()
         self.timeout = timeout
         self._opener = opener
