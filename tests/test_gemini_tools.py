@@ -166,6 +166,34 @@ class GeminiReadOnlyAgentTests(unittest.TestCase):
             agent.ask("Check TPS.")
         self.assertNotIn("private-body", str(caught.exception))
 
+    def test_transient_503_is_retried_with_bounded_backoff(self):
+        router = FakeRouter(("server.tps",))
+        overloaded = HTTPError(
+            "https://example.invalid", 503, "overloaded", {},
+            io.BytesIO(b"provider-private-body"),
+        )
+        opener = Mock(side_effect=[overloaded, response([{"text": "recovered"}])])
+        agent = GeminiReadOnlyAgent(router, api_key="fake-key", opener=opener)
+        with patch("starsboxpvp.gemini_tools.time.sleep") as sleep:
+            result = agent._generate([])
+        self.assertEqual(result["candidates"][0]["content"]["parts"][0]["text"], "recovered")
+        self.assertEqual(opener.call_count, 2)
+        sleep.assert_called_once_with(3.0)
+
+    def test_exhausted_transient_retries_do_not_expose_provider_body(self):
+        router = FakeRouter(("server.tps",))
+        errors = [
+            HTTPError("https://example.invalid", 503, "overloaded", {}, io.BytesIO(b"secret-body"))
+            for _ in range(3)
+        ]
+        opener = Mock(side_effect=errors)
+        agent = GeminiReadOnlyAgent(router, api_key="fake-key", opener=opener)
+        with patch("starsboxpvp.gemini_tools.time.sleep"):
+            with self.assertRaisesRegex(GeminiToolError, "HTTP 503") as caught:
+                agent._generate([])
+        self.assertEqual(opener.call_count, 3)
+        self.assertNotIn("secret-body", str(caught.exception))
+
     def test_question_length_is_bounded(self):
         agent = GeminiReadOnlyAgent(FakeRouter(), api_key="fake-key")
         with self.assertRaisesRegex(GeminiToolError, "4000"):
