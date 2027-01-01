@@ -117,14 +117,18 @@ class ParamikoSftpTransport:
                 allow_agent=False,
                 look_for_keys=False,
             )
+            # Treat opening the SFTP subsystem as part of connection setup.
+            # If it fails, close the already-authenticated SSH client instead
+            # of leaving its socket/session alive without a retained handle.
+            sftp = client.open_sftp()
         except SftpConfigError:
             client.close()
             raise
         except Exception as exc:
             client.close()
-            raise SftpError("SSH connection failed (details intentionally omitted)") from exc
+            raise SftpError("SSH/SFTP session setup failed (details intentionally omitted)") from exc
         self._client = client
-        self._sftp = client.open_sftp()
+        self._sftp = sftp
 
     def _require_sftp(self):
         if self._sftp is None:
