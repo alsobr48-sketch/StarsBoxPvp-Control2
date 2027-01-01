@@ -50,7 +50,7 @@ GitHub هو منصة التحكم والإصدارات، والمستودع يح
         │                         │                         │
         └─────────────────────────┴─────────────────────────┘
                                   ▼
-                         backup_manager (محلي)
+                         backup_manager (محلي) + remote_plugin_backup (AES-256-GCM)
                     SHA-256 manifest + verify + restore آمن
                                   ▼
                     security_gate: READ ▸ STAGE ▸ APPLY(مقفل)
@@ -80,6 +80,7 @@ GitHub هو منصة التحكم والإصدارات، والمستودع يح
 | `sftp_paramiko.py` | Transport فعلي عبر Paramiko مع تثبيت مفتاح المضيف | اتصال إنتاجي حي ناجح للقراءة |
 | `rcon_client.py` | عميل Source RCON بقائمة أوامر قراءة فقط صارمة | اتصال حي موثّق لأوامر القراءة الأربعة |
 | `backup_manager.py` | نسخ محلي بمانيفست SHA-256 وتحقق واستعادة لهدف فارغ | لا |
+| `remote_plugin_backup.py` | يقرأ JARs وملفات إعداد Plugins ثابتة عبر SFTP، ثم يشفر ZIP في الذاكرة بـAES-256-GCM ويختبر SHA-256 | SFTP read-only؛ لا يكتب على الخادم |
 | `plugin_manager.py` | جرد jars محليًا: إصدارات، اعتماديات، تعارضات، توافق، Hash | لا (لا تنزيل) |
 | `config_manager.py` | تحقق/مقارنة/تهيئة (stage) لملفات YAML/JSON/Properties مع Dry Run | لا |
 | `redaction.py` | إخفاء الأسرار من النصوص والتقارير قبل الطباعة/الحفظ | لا |
@@ -105,6 +106,7 @@ GitHub هو منصة التحكم والإصدارات، والمستودع يح
 | `monitor-manual.yml` | يدوي فقط | TCP فقط عبر محرك المراقبة | لا شيء |
 | `monitor-scheduled.yml` | كل 5 دقائق · معطلة افتراضيًا | TCP فقط عند `ENABLE_SCHEDULED_CHECKS=true` صراحة | لا شيء |
 | `readonly-server-manual.yml` | يدوي أو Push لملف الطلب المحدد | RCON وSFTP للقراءة فقط؛ التقرير الموحّد يحتاج الاتصالين؛ Gemini Function Calling | أسرار الخدمة المطلوبة فقط في الخطوة المحددة |
+| `encrypted-plugin-backup.yml` | يدوي فقط مع تأكيد صريح | SFTP قراءة فقط؛ يرفع Artifact مشفّرًا فقط | `MC_SFTP_PASSWORD` و`STARSBOX_BACKUP_ENCRYPTION_KEY` |
 | `ci.yml` | Push/PR | لا شيء (Mock وملفات مؤقتة) | لا شيء |
 
 كل Workflows: `permissions: contents: read`، و`timeout-minutes` محدد، و`concurrency` تمنع التداخل

@@ -16,12 +16,13 @@
 
 ## Secrets (سرية)
 
-تُقرأ هذه القيم فقط بواسطة `readonly-server-manual.yml` عند اختيار الأداة المقابلة. لا تستخدمها CI أو مهام TCP.
+تُقرأ أسرار الاتصال فقط في الخطوة التي تحتاجها؛ `STARSBOX_BACKUP_ENCRYPTION_KEY` مخصص لنسخ Plugins المشفّر ولا يستخدمه CI أو أدوات التشخيص.
 
 | الاسم | الاستخدام |
 |---|---|
 | `MC_SFTP_PASSWORD` | كلمة مرور SFTP لأدوات قراءة السجل وجرد JAR و`server.full_diagnostics` وبقية أدوات SFTP المصرح بها |
 | `MC_RCON_PASSWORD` | كلمة مرور RCON للقراءات المنفردة و`server.diagnostics` و`server.full_diagnostics` وGemini Function Calling |
+| `STARSBOX_BACKUP_ENCRYPTION_KEY` | مفتاح Base64 عشوائي 32 بايت؛ يُستخدم فقط في Workflow النسخ المشفّر لملفات Plugins الثابتة |
 | `GEMINI_API_KEY` | مفتاح Google AI Studio لوضع `ai.ask` وطلب التشخيص الذي يطلقه ChatGPT؛ يحوّله Workflow إلى ملف مؤقت داخل Runner |
 
 أضفها من Settings ← Secrets and variables ← Actions ← Secrets. لا تضعها في Variables أو ملفات المستودع أو المحادثة. لا تُنشأ قيمة السر تلقائيًا؛ عند تشغيل `ai.ask` ينشئ Workflow ملفًا مؤقتًا في `$RUNNER_TEMP/gemini_api_key.txt` بصلاحية `600`، يقرأه البرنامج ثم يحذفه عند انتهاء الخطوة.
@@ -52,7 +53,7 @@
 
 ## قيود
 
-- المهمة اليدوية لا تقبل إلا أدوات قراءة محددة؛ لا يوجد shell أو RCON حر أو كتابة SFTP.
+- المهمة اليدوية للتشخيص تقبل أدوات قراءة محددة؛ لا يوجد shell أو RCON حر أو كتابة SFTP. Workflow النسخ المنفصل لا يكتب على الخادم؛ يقرأ ملفات Plugins المحددة ويشفّرها قبل رفع Artifact.
 - `server.read_file` يقبل مسارًا مسموحًا فقط، بحد إخراج 64 KiB، مع تنقيح أنماط الأسرار.
 - لا ترفع المهمة ملفات أو artifacts، لكن نتيجة التشغيل تظهر في سجل GitHub Actions؛ لا تختَر ملفات تحوي بيانات حساسة غير لازمة.
 - وضع `ai.ask` يستخدم Gemini Function Calling، لكن الوظائف المعلنة تتضمن القراءة فقط وتُمرّر عبر `ReadOnlyToolRouter` و`SafetyGate`. لا توجد دوال كتابة أو shell.

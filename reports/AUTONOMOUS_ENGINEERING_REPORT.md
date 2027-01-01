@@ -368,3 +368,14 @@ SFTP Client ‏16 + Paramiko Loopback ‏3، RCON ‏9، نسخ احتياطي 7
 - لم تُكتب أو تُعدّل أو تُحذف أي بيانات على MCServerHost، ولم يُنفّذ restart أو أمر إداري.
 - لا يوجد حتى الآن نسخ احتياطي إنتاجي مشفّر أو استعادة إنتاجية؛ أداة النسخ الحالية محلية فقط.
 - لا يزال `SftpWriter.SERVER_WRITES_ENABLED = False` وAPPLY مقفلًا.
+---
+
+## ملحق النسخ المشفّر لملفات Plugins — 2027-01-01
+
+- أضيف `src/starsboxpvp/remote_plugin_backup.py` لتكوين ZIP في الذاكرة من JARs وملفات إعداد ثابتة داخل `plugins/` فقط.
+- يستبعد SQLite/DB/JSON/log/cache/session/player-data/worlds وGeyser/Floodgate وكل الامتدادات الأخرى.
+- يستخدم AES-256-GCM بمفتاح Base64 من 32 بايت؛ ثم يعيد فك تشفير الحزمة في الذاكرة ويتحقق من SHA-256 لكل ملف قبل الرفع.
+- الحزمة الوحيدة التي تكتب إلى Runner هي ملف `.sbx` المشفّر؛ لا ZIP أو محتوى Plugins غير مشفر على القرص.
+- أضيف `.github/workflows/encrypted-plugin-backup.yml` بتشغيل يدوي وتأكيد صريح، وArtifact retention 30 يومًا.
+- CI: [212 اختبارًا ناجحًا وYAML وSecret scan ناجحة — run #53195361850](https://github.com/alsobr48-sketch/StarsBoxPvp-Control2/actions/runs/53195361850).
+- لم يُشغّل Workflow الإنتاج بعد؛ يحتاج `STARSBOX_BACKUP_ENCRYPTION_KEY` من المالك. لم يحدث اتصال كتابة أو تعديل أو restart على MCServerHost.
