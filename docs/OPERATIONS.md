@@ -19,7 +19,7 @@
 1. افتح Actions ← `StarsBoxPvp — Manual read-only server tools`.
 2. شغّل `server.diagnostics` للحصول على عدد اللاعبين فقط وTPS والإصدار والإضافات في طلب واحد.
 3. أو اختر `ai.ask` لطرح سؤال طبيعي على Gemini باستخدام أدوات القراءة المعلنة.
-4. يمكن لـChatGPT أيضًا بدء الفحص بتحديث `.github/trigger-gemini-readonly.txt`؛ يظهر التقرير في سجل التشغيل.
+4. يمكن لـChatGPT أيضًا بدء الفحص المباشر بتحديث `.github/trigger-gemini-readonly.txt` مع أول سطر `RCON_DIAGNOSTICS_DIRECT`؛ ينفّذ GitHub أداة `server.diagnostics` مباشرةً دون طلب Gemini، ويظهر JSON الفعلي في سجل التشغيل.
 
 آخر فحص حي ناجح في 1 يناير 2027 أعاد لاعبًا واحدًا وTPS ‏20.0 في الفترات الثلاث وإصدار Paper 1.21.11-133 و14 إضافة. راجع [RCON.md](RCON.md) وسجل [Actions run #53179539209](https://github.com/alsobr48-sketch/StarsBoxPvp-Control2/actions/runs/53179539209).
 
