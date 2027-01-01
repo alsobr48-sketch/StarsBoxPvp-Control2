@@ -11,7 +11,7 @@ Add these in GitHub only when ready to run the future hosted workflow:
 
 - Repository Secret: `GEMINI_API_KEY` — Google AI Studio API key.
 - Repository Variable (optional): `GEMINI_MODEL` — model ID. Defaults to
-  `gemini-2.5-flash` and can be changed without editing code.
+  `gemini-3.8-flash` and can be changed without editing code.
 
 Never commit the key, put it in a Variable, paste it into chat, or add it to a
 command-line argument. The Python client sends it in the `x-goog-api-key`
