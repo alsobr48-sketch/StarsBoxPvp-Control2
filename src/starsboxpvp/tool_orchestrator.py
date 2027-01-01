@@ -6,6 +6,7 @@ are injected by the caller; constructing the router performs no I/O.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from pathlib import PurePosixPath
 from typing import Any
 
 from .diagnostics import diagnose_text
@@ -16,6 +17,7 @@ from .rcon_client import RconClient
 
 _MAX_LOG_BYTES = 2 * 1024 * 1024
 _MAX_TOOL_FILE_BYTES = 64 * 1024
+_READABLE_SUFFIXES = frozenset({'.log', '.yml', '.yaml', '.json', '.properties', '.txt', '.toml', '.conf', '.cfg'})
 
 
 class ToolDispatchError(RuntimeError):
@@ -41,8 +43,9 @@ class ReadOnlyToolRouter:
         self._sftp = sftp
 
     def available_tools(self) -> tuple[str, ...]:
-        available = ["server.status", "server.players", "server.tps",
-                     "server.version", "server.plugins"]
+        available = ["server.status"]
+        if self._rcon is not None:
+            available.extend(["server.players", "server.tps", "server.version", "server.plugins"])
         if self._sftp is not None:
             available.extend(["server.latest_log_diagnostics",
                               "server.plugin_files", "server.read_file"])
@@ -102,12 +105,14 @@ class ReadOnlyToolRouter:
 
             if set(args) != {"path"} or not isinstance(args["path"], str):
                 raise ToolDispatchError("server.read_file requires exactly one string field: path")
-            self._require_read("read_file", path=args["path"])
-            content = self._sftp.read_text(args["path"])
+            normalized_path = self._sftp.validate_path(args["path"]).as_posix()
+            if PurePosixPath(normalized_path).suffix.lower() not in _READABLE_SUFFIXES:
+                raise ToolDispatchError("file type is not on the text/config read allowlist")
+            self._require_read("read_file", path=normalized_path)
+            content = self._sftp.read_text(normalized_path)
             if len(content.encode("utf-8", errors="replace")) > _MAX_TOOL_FILE_BYTES:
                 raise ToolDispatchError("file exceeds the 64 KiB tool-output limit")
-            normalized = self._sftp.validate_path(args["path"]).as_posix()
-            return ToolResult(tool, {"path": normalized, "content": redact_text(content)}).to_dict()
+            return ToolResult(tool, {"path": normalized_path, "content": redact_text(content)}).to_dict()
         except SftpError as exc:
             raise ToolDispatchError("SFTP read was rejected or failed safely") from exc
 
