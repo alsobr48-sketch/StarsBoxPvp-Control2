@@ -1,5 +1,11 @@
 name: "StarsBoxPvp — Manual read-only server tools"
 on:
+  # One-time, read-only Gemini diagnostic. This is triggered only by the
+  # dedicated marker file on main; ordinary pushes do not call paid APIs.
+  push:
+    branches: [main]
+    paths:
+      - ".github/trigger-gemini-readonly.txt"
   workflow_dispatch:
     inputs:
       tool:
@@ -104,7 +110,7 @@ jobs:
             python -m starsboxpvp.readonly_server --tool "${{ inputs.tool }}"
           fi
       - name: Run Gemini read-only assistant
-        if: inputs.tool == 'ai.ask'
+        if: github.event_name == 'push' || inputs.tool == 'ai.ask'
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
@@ -116,7 +122,7 @@ jobs:
           MC_SFTP_USERNAME: ${{ vars.MC_SFTP_USERNAME }}
           MC_SFTP_HOST_KEY_SHA256: ${{ vars.MC_SFTP_HOST_KEY_SHA256 }}
           MC_SFTP_PASSWORD: ${{ secrets.MC_SFTP_PASSWORD }}
-          SELECTED_QUESTION: ${{ inputs.question }}
+          SELECTED_QUESTION: ${{ inputs.question || 'Run a read-only diagnostic of the Minecraft server: retrieve online players, TPS, Paper version, loaded plugins, and any available safe log diagnostics. Do not modify files or server state.' }}
         run: |
           set -euo pipefail
           : "${GEMINI_API_KEY:?GEMINI_API_KEY secret is required}"
