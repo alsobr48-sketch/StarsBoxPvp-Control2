@@ -12,7 +12,7 @@
 | `MC_SFTP_HOST_KEY_SHA256` | بصمة SSH موثوقة بصيغة `SHA256:...`؛ لا تخمّنها ولا تقبل بصمة غير متحققة |
 | `MC_RCON_HOST` | مضيف RCON من اللوحة |
 | `MC_RCON_PORT` | منفذ RCON من اللوحة |
-| `ENABLE_SCHEDULED_CHECKS` | اختياري؛ لا تضبطه إلى `true` إلا إذا أردت تفعيل فحوص TCP المجدولة |
+| `ENABLE_SCHEDULED_CHECKS` | اختياري؛ لا تضبطه إلى `true` إلا إذا أردت تفعيل فحوص TCP المجدولة |\n| `GEMINI_MODEL` | اختياري؛ معرّف نموذج Gemini، والافتراضي `gemini-2.5-flash` |
 
 ## Secrets (سرية)
 
@@ -21,7 +21,7 @@
 | الاسم | الاستخدام |
 |---|---|
 | `MC_SFTP_PASSWORD` | كلمة مرور حساب SFTP لأدوات `server.latest_log_diagnostics` و`server.plugin_files` و`server.read_file` |
-| `MC_RCON_PASSWORD` | كلمة مرور RCON لأدوات `server.players` و`server.tps` و`server.version` و`server.plugins` |
+| `MC_RCON_PASSWORD` | كلمة مرور RCON لأدوات `server.players` و`server.tps` و`server.version` و`server.plugins` وكذلك وضع Gemini إذا أردت إتاحة RCON له |\n| `GEMINI_API_KEY` | مفتاح Google AI Studio لوضع `ai.ask` فقط |
 
 أضفها من Settings ← Secrets and variables ← Actions ← Secrets. لا تضعها في Variables أو ملفات المستودع أو المحادثة. لا تُنشأ تلقائيًا.
 
@@ -31,7 +31,7 @@
 2. لأدوات SFTP، احصل على بصمة SSH من قناة موثوقة، وتأكد منها قبل إضافتها.
 3. أضف Secret الخاص بالخدمة المختارة فقط.
 4. افتح Actions ← `StarsBoxPvp — Manual read-only server tools` ← Run workflow.
-5. اختر أداة واحدة. استخدم `server.read_file` فقط لمسار نسبي ضمن allowlist.
+5. اختر أداة واحدة. استخدم `server.read_file` فقط لمسار نسبي ضمن allowlist.\n6. لاختيار `ai.ask`، أضف `GEMINI_API_KEY` وأسرار/Variables خدمة واحدة على الأقل (RCON أو SFTP)، ثم اكتب سؤالك.
 
 ## متغيرات داخلية
 
@@ -44,4 +44,4 @@
 - المهمة اليدوية لا تقبل إلا أدوات قراءة محددة؛ لا يوجد shell أو RCON حر أو كتابة SFTP.
 - `server.read_file` يقبل مسارًا مسموحًا فقط، بحد إخراج 64 KiB، مع تنقيح أنماط الأسرار.
 - لا ترفع المهمة ملفات أو artifacts، لكن نتيجة التشغيل تظهر في سجل GitHub Actions؛ لا تختَر ملفات تحوي بيانات حساسة غير لازمة.
-- `GEMINI_API_KEY` غير مستخدم في Workflow هذا؛ Gemini ما زال منفصلًا عن استدعاء الأدوات.
+- وضع `ai.ask` يستخدم Gemini Function Calling، لكن الوظائف المعلنة تتضمن القراءة فقط وتُمرّر عبر `ReadOnlyToolRouter` و`SafetyGate`. لا توجد دوال كتابة أو shell.
