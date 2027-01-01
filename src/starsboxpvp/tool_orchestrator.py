@@ -11,9 +11,11 @@ from typing import Any
 from .diagnostics import diagnose_text
 from .security_gate import OperationRequest, PermissionLevel, SafetyGate
 from .sftp_client import SftpError, SftpReader
+from .redaction import redact_text
 from .rcon_client import RconClient
 
 _MAX_LOG_BYTES = 2 * 1024 * 1024
+_MAX_TOOL_FILE_BYTES = 64 * 1024
 
 
 class ToolDispatchError(RuntimeError):
@@ -48,6 +50,8 @@ class ReadOnlyToolRouter:
 
     def dispatch(self, tool: str, arguments: dict[str, Any] | None = None) -> dict[str, Any]:
         """Execute one exact allowlisted read. Unknown fields/tools are rejected."""
+        if not isinstance(tool, str):
+            raise ToolDispatchError("tool name must be text")
         args = {} if arguments is None else arguments
         if not isinstance(args, dict):
             raise ToolDispatchError("tool arguments must be a JSON object")
@@ -100,8 +104,10 @@ class ReadOnlyToolRouter:
                 raise ToolDispatchError("server.read_file requires exactly one string field: path")
             self._require_read("read_file", path=args["path"])
             content = self._sftp.read_text(args["path"])
+            if len(content.encode("utf-8", errors="replace")) > _MAX_TOOL_FILE_BYTES:
+                raise ToolDispatchError("file exceeds the 64 KiB tool-output limit")
             normalized = self._sftp.validate_path(args["path"]).as_posix()
-            return ToolResult(tool, {"path": normalized, "content": content}).to_dict()
+            return ToolResult(tool, {"path": normalized, "content": redact_text(content)}).to_dict()
         except SftpError as exc:
             raise ToolDispatchError("SFTP read was rejected or failed safely") from exc
 
