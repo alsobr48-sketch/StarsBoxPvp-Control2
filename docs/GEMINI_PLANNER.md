@@ -53,6 +53,7 @@ It can call only the read-only functions advertised by `ReadOnlyToolRouter`:
 
 - server status, online players, TPS, version, and loaded plugins (RCON);
 - a combined `diagnose_server` function that gathers player count only, TPS, Paper/Minecraft version, and loaded plugins in one bounded RCON call sequence.
+- The combined function returns its sanitized server results immediately; it does not make a second Gemini request just to reformat them, avoiding a second provider timeout.
 - redacted latest-log diagnostics, plugin JAR listing, and allowlisted text/config reads (SFTP).
 
 Every function request is validated by the router and `SafetyGate`. Unknown function names,
