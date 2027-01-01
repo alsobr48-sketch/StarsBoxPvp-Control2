@@ -84,7 +84,6 @@ class GeminiReadOnlyAgentTests(unittest.TestCase):
             router, api_key="fake-key",
             opener=Mock(side_effect=[
                 response([{"functionCall": {"name": "diagnose_server", "args": {}}}]),
-                response([{"text": "The server diagnostic completed."}]),
             ]),
         )
         declarations = {item["name"] for item in agent._declarations()}
@@ -92,6 +91,10 @@ class GeminiReadOnlyAgentTests(unittest.TestCase):
         result = agent.ask("Run one combined server diagnostic.")
         self.assertEqual(router.calls, [("server.diagnostics", {})])
         self.assertEqual(result["tool_calls"], [{"function": "diagnose_server", "ok": True}])
+        self.assertEqual(result["diagnostics"], {})
+        self.assertEqual(result["summary_source"], "combined_read_only_tool")
+        self.assertIn("اكتمل فحص StarsBoxPvp", result["answer"])
+        self.assertEqual(agent._opener.call_count, 1)
 
     def test_function_call_is_routed_then_summarized(self):
         router = FakeRouter(("server.tps",))
