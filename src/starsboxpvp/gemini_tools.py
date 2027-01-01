@@ -21,6 +21,8 @@ _MAX_QUESTION_CHARS = 4000
 _MAX_RESPONSE_BYTES = 1_000_000
 _MAX_ROUNDS = 4
 _MAX_TOOL_CALLS = 8
+_MAX_TOOL_RESULT_BYTES = 256 * 1024
+_MAX_TOTAL_TOOL_BYTES = 512 * 1024
 
 _SYSTEM_INSTRUCTION = """You are the read-only operations assistant for a Minecraft Paper server.
 Use declared functions to retrieve facts when needed. Never claim a live check
@@ -133,6 +135,7 @@ class GeminiReadOnlyAgent:
         ]
         calls_made: list[dict[str, Any]] = []
         call_count = 0
+        total_tool_bytes = 0
 
         for _round in range(_MAX_ROUNDS):
             response = self._generate(contents)
@@ -177,7 +180,13 @@ class GeminiReadOnlyAgent:
                 else:
                     tool_name, _description = mapping
                     try:
-                        result = {"ok": True, "result": self._router.dispatch(tool_name, args)}
+                        tool_result = self._router.dispatch(tool_name, args)
+                        result_size = len(json.dumps(tool_result, ensure_ascii=False).encode("utf-8"))
+                        if result_size > _MAX_TOOL_RESULT_BYTES or total_tool_bytes + result_size > _MAX_TOTAL_TOOL_BYTES:
+                            result = {"ok": False, "error": "tool result size limit reached"}
+                        else:
+                            total_tool_bytes += result_size
+                            result = {"ok": True, "result": tool_result}
                     except Exception as exc:
                         # Never return raw network/library exceptions to Gemini.
                         result = {"ok": False, "error": f"tool rejected or failed ({type(exc).__name__})"}
