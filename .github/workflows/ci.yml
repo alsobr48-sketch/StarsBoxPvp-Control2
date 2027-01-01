@@ -26,6 +26,7 @@ jobs:
       - name: Download repository files through GitHub API (SHA-256 compatible)
         env:
           GH_TOKEN: ${{ github.token }}
+          SOURCE_REF: ${{ github.head_ref || github.ref_name }}
         run: |
           set -euo pipefail
           python3 - <<'PY'
@@ -37,7 +38,7 @@ jobs:
           from urllib.parse import quote
 
           repo = os.environ["GITHUB_REPOSITORY"]
-          ref = os.environ["GITHUB_REF_NAME"]
+          ref = os.environ["SOURCE_REF"]
           token = os.environ["GH_TOKEN"]
           api = f"https://api.github.com/repos/{repo}"
 
