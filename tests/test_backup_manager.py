@@ -145,5 +145,33 @@ class BackupManagerTests(unittest.TestCase):
                 manager(Path(tmp) / "backups").create_backup(Path(tmp) / "nope")
 
 
+    def test_restore_refuses_symlink_destination(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            mgr = manager(base / "backups")
+            backup = mgr.create_backup(make_source(base))
+            outside = base / "outside"
+            outside.mkdir()
+            link = base / "restore-link"
+            link.symlink_to(outside, target_is_directory=True)
+
+            with self.assertRaises(RestoreGateError):
+                mgr.restore(backup, link, confirm=True)
+            self.assertEqual(list(outside.iterdir()), [])
+
+    def test_verify_refuses_symlinked_backup_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            mgr = manager(base / "backups")
+            backup = mgr.create_backup(make_source(base))
+            stored = backup / "files" / "server.properties"
+            external = base / "external.properties"
+            external.write_text("motd=external\\n", encoding="utf-8")
+            stored.unlink()
+            stored.symlink_to(external)
+
+            with self.assertRaises(IntegrityError):
+                mgr.verify(backup)
+
 if __name__ == "__main__":
     unittest.main()
