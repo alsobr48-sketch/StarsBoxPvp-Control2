@@ -134,9 +134,13 @@ def main(argv: list[str] | None = None) -> int:
     try:
         result = run_question(args.ask) if args.ask is not None else run_tool(args.tool, args.path)
     except Exception as exc:
-        # Deliberately omit exception text: network libraries may include
-        # hostnames, usernames, paths, or credential-adjacent details.
-        print(json.dumps({"ok": False, "error_type": type(exc).__name__}), file=sys.stderr)
+        # GeminiToolError messages are deliberately sanitized in gemini_tools.py:
+        # they contain only safe status/category details, never response bodies
+        # or credentials. Other exception text remains suppressed.
+        error = {"ok": False, "error_type": type(exc).__name__}
+        if isinstance(exc, __import__("starsboxpvp.gemini_tools", fromlist=["GeminiToolError"]).GeminiToolError):
+            error["error"] = str(exc)
+        print(json.dumps(error, ensure_ascii=False), file=sys.stderr)
         return 2
     print(json.dumps({"ok": True, "result": result}, ensure_ascii=False))
     return 0
