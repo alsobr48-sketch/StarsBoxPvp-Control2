@@ -98,7 +98,7 @@ def _format_combined_diagnostic(data: dict[str, Any]) -> str:
     tps_text = str(tps.get("response", "لم تتوفر قراءة TPS"))
     version_text = str(version.get("response", "لم تتوفر قراءة الإصدار"))
     plugins_text = str(plugins.get("response", "لم تتوفر قائمة الإضافات"))
-    return "\\n".join([
+    return "\n".join([
         "اكتمل فحص StarsBoxPvp عبر RCON بأدوات القراءة فقط.",
         f"عدد اللاعبين المتصلين: {count_text} (دون عرض الأسماء).",
         f"TPS: {tps_text}",
