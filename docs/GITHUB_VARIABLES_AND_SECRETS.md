@@ -23,7 +23,7 @@
 |---|---|
 | `MC_SFTP_PASSWORD` | كلمة مرور حساب SFTP لأدوات `server.latest_log_diagnostics` و`server.plugin_files` و`server.read_file` |
 | `MC_RCON_PASSWORD` | كلمة مرور RCON لأدوات `server.players` و`server.tps` و`server.version` و`server.plugins` و`server.diagnostics` وكذلك Gemini Function Calling |
-| `GEMINI_API_KEY` | مفتاح Google AI Studio لوضع `ai.ask` فقط؛ يحوّله Workflow إلى ملف مؤقت داخل Runner |
+| `GEMINI_API_KEY` | مفتاح Google AI Studio لوضع `ai.ask` وطلب التشخيص الذي يطلقه ChatGPT؛ يحوّله Workflow إلى ملف مؤقت داخل Runner |
 
 أضفها من Settings ← Secrets and variables ← Actions ← Secrets. لا تضعها في Variables أو ملفات المستودع أو المحادثة. لا تُنشأ قيمة السر تلقائيًا؛ عند تشغيل `ai.ask` ينشئ Workflow ملفًا مؤقتًا في `$RUNNER_TEMP/gemini_api_key.txt` بصلاحية `600`، يقرأه البرنامج ثم يحذفه عند انتهاء الخطوة.
 
