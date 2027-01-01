@@ -92,7 +92,7 @@ jobs:
           set -euo pipefail
           REQUEST_MODE="$(head -n 1 .github/trigger-gemini-readonly.txt)"
           case "$REQUEST_MODE" in
-            RCON_DIAGNOSTICS_DIRECT|GEMINI_HEALTH_CHECK) ;;
+            RCON_DIAGNOSTICS_DIRECT|SFTP_LOG_DIAGNOSTICS_DIRECT|GEMINI_HEALTH_CHECK) ;;
             *) REQUEST_MODE="GEMINI_ASK" ;;
           esac
           echo "mode=$REQUEST_MODE" >> "$GITHUB_OUTPUT"
@@ -105,6 +105,17 @@ jobs:
         run: |
           set -euo pipefail
           python -m starsboxpvp.readonly_server --tool server.diagnostics
+      - name: Run ChatGPT-triggered direct SFTP log diagnostics
+        if: github.event_name == 'push' && steps.chatgpt_request.outputs.mode == 'SFTP_LOG_DIAGNOSTICS_DIRECT'
+        env:
+          MC_SFTP_HOST: ${{ vars.MC_SFTP_HOST }}
+          MC_SFTP_PORT: ${{ vars.MC_SFTP_PORT }}
+          MC_SFTP_USERNAME: ${{ vars.MC_SFTP_USERNAME }}
+          MC_SFTP_HOST_KEY_SHA256: ${{ vars.MC_SFTP_HOST_KEY_SHA256 }}
+          MC_SFTP_PASSWORD: ${{ secrets.MC_SFTP_PASSWORD }}
+        run: |
+          set -euo pipefail
+          python -m starsboxpvp.readonly_server --tool server.latest_log_diagnostics
       - name: Run one RCON read-only operation
         if: github.event.inputs.tool == 'server.players' || github.event.inputs.tool == 'server.tps' || github.event.inputs.tool == 'server.version' || github.event.inputs.tool == 'server.plugins' || github.event.inputs.tool == 'server.diagnostics'
         env:
@@ -131,7 +142,7 @@ jobs:
             python -m starsboxpvp.readonly_server --tool "${{ github.event.inputs.tool }}"
           fi
       - name: Check outbound Google API connectivity
-        if: (github.event_name == 'push' && steps.chatgpt_request.outputs.mode != 'RCON_DIAGNOSTICS_DIRECT') || github.event.inputs.tool == 'ai.ask'
+        if: (github.event_name == 'push' && steps.chatgpt_request.outputs.mode != 'RCON_DIAGNOSTICS_DIRECT' && steps.chatgpt_request.outputs.mode != 'SFTP_LOG_DIAGNOSTICS_DIRECT') || github.event.inputs.tool == 'ai.ask'
         run: |
           python - <<'PY'
           import socket
@@ -171,7 +182,7 @@ jobs:
               sys.exit(26)
           PY
       - name: Run Gemini read-only assistant
-        if: (github.event_name == 'push' && steps.chatgpt_request.outputs.mode != 'RCON_DIAGNOSTICS_DIRECT') || github.event.inputs.tool == 'ai.ask'
+        if: (github.event_name == 'push' && steps.chatgpt_request.outputs.mode != 'RCON_DIAGNOSTICS_DIRECT' && steps.chatgpt_request.outputs.mode != 'SFTP_LOG_DIAGNOSTICS_DIRECT') || github.event.inputs.tool == 'ai.ask'
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
