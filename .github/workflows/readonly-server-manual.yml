@@ -175,11 +175,12 @@ jobs:
           unset GEMINI_API_KEY
           trap 'rm -f "$KEY_FILE"' EXIT
           if [[ "$GITHUB_EVENT_NAME" == "push" ]]; then
-            SELECTED_QUESTION="$(cat .github/trigger-gemini-readonly.txt)"
-            if [[ "$SELECTED_QUESTION" == "GEMINI_HEALTH_CHECK" ]]; then
+            REQUEST_MODE="$(head -n 1 .github/trigger-gemini-readonly.txt)"
+            if [[ "$REQUEST_MODE" == "GEMINI_HEALTH_CHECK" ]]; then
               python -m starsboxpvp.readonly_server --gemini-health-check
               exit 0
             fi
+            SELECTED_QUESTION="$(cat .github/trigger-gemini-readonly.txt)"
           else
             SELECTED_QUESTION="$MANUAL_QUESTION"
           fi
