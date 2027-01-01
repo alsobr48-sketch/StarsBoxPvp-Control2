@@ -20,7 +20,8 @@ HTTP header, not in the URL or output.
 ## Local usage
 
 ```bash
-GEMINI_API_KEY='…' PYTHONPATH=src python -m starsboxpvp.ai_agent /path/to/latest.log
+export GEMINI_API_KEY  # اضبطه من مدير الأسرار في بيئتك، ولا تكتبه داخل الأمر
+PYTHONPATH=src python -m starsboxpvp.ai_agent /path/to/latest.log
 ```
 
 The log is limited to 2 MiB. The program runs the existing deterministic
