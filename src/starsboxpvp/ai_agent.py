@@ -23,7 +23,7 @@ from .diagnostics import diagnose_text
 _MAX_LOG_BYTES = 2 * 1024 * 1024
 _MAX_FINDINGS = 100
 _MAX_RECOMMENDATIONS = 12
-_DEFAULT_MODEL = "gemini-2.5-flash"
+_DEFAULT_MODEL = "gemini-3.8-flash"
 _API_ROOT = "https://generativelanguage.googleapis.com/v1beta/models"
 
 _SYSTEM_INSTRUCTION = """You are the diagnostic planning component for a Minecraft Paper server.
