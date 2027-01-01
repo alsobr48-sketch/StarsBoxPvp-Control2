@@ -15,16 +15,16 @@ from .sftp_client import SftpError, SftpReader
 
 _MAX_LOG_BYTES = 2 * 1024 * 1024
 _FRAME_RE = re.compile(
-    r"^\\s*at\\s+(?:[A-Za-z0-9_.-]+/)?([A-Za-z_$][A-Za-z0-9_.$]*)\\.([A-Za-z_$][A-Za-z0-9_$<>]*)\\("
+    r"^\s*at\s+(?:[A-Za-z0-9_.-]+/)?([A-Za-z_$][A-Za-z0-9_.$]*)\.([A-Za-z_$][A-Za-z0-9_$<>]*)\("
 )
 _EXCEPTION_RE = re.compile(
-    r"(?<![A-Za-z0-9_$])((?:[A-Za-z_$][A-Za-z0-9_$]*\\.)*[A-Za-z_$][A-Za-z0-9_$]*(?:Exception|Error|Throwable))(?=[:\\s]|$)",
+    r"(?<![A-Za-z0-9_$])((?:[A-Za-z_$][A-Za-z0-9_$]*\.)*[A-Za-z_$][A-Za-z0-9_$]*(?:Exception|Error|Throwable))(?=[:\s]|$)",
     re.IGNORECASE,
 )
 _EVENT_RE = re.compile(r"Could not pass event ([A-Za-z0-9_.$]+) to ", re.IGNORECASE)
-_TASK_RE = re.compile(r"Task #\\d+ for ([A-Za-z0-9_.-]+) v", re.IGNORECASE)
+_TASK_RE = re.compile(r"Task #\d+ for ([A-Za-z0-9_.-]+) v", re.IGNORECASE)
 _PLUGIN_FAILURE_RE = re.compile(
-    r"(?:error occurred while (?:enabling|disabling)|failed to load plugin|could not load plugin)\\s+([A-Za-z0-9_.-]+)",
+    r"(?:error occurred while (?:enabling|disabling)|failed to load plugin|could not load plugin)\s+([A-Za-z0-9_.-]+)",
     re.IGNORECASE,
 )
 
@@ -53,7 +53,7 @@ def _attribute_context(
     lines: list[str], line_number: int, installed: list[str]
 ) -> dict[str, Any]:
     context = _context_for_line(lines, line_number)
-    joined = "\\n".join(context)
+    joined = "\n".join(context)
     lower_context = joined.casefold()
 
     matched_plugins = [
