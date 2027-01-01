@@ -1,1 +1,2 @@
 Call the diagnose_server function exactly once. It gathers the online player count only (never names or UUIDs), TPS, Minecraft/Paper version, and loaded plugin list using the fixed read-only RCON allowlist. Summarize the actual returned values in Arabic. Do not call any other function. Do not write files, modify configuration, restart, reload, or issue administrative commands.
+RETRY_AFTER_BOUNDED_503_BACKOFF_AND_CI_SUCCESS=53178558554
