@@ -6,6 +6,15 @@
 وخادم Paramiko SSH/SFTP حقيقي على loopback داخل الاختبارات.
 **لم يتم حتى الآن إثبات اتصال SFTP حي أو تسجيل دخول إلى MCServerHost.** Workflow القراءة (`readonly-server-manual.yml`) يحتوي مسار SFTP ويستطيع استدعاء هذه الطبقة عند ضبط Variables وSecret وبصمة SSH الموثوقة؛ لكنه لم يُختبر على حساب الإنتاج بعد. نجاح RCON الحي لا يعني أن SFTP متصل.
 
+## تشغيل فحص SFTP المباشر من ChatGPT
+
+بعد ضبط المتغيرات `MC_SFTP_HOST`, `MC_SFTP_PORT`, `MC_SFTP_USERNAME`, `MC_SFTP_HOST_KEY_SHA256`
+والسر `MC_SFTP_PASSWORD`، يستطيع ChatGPT طلب فحص مباشر من خلال أول سطر
+`SFTP_LOG_DIAGNOSTICS_DIRECT` في `.github/trigger-gemini-readonly.txt`.
+يشغّل GitHub Actions قراءة `logs/latest.log` فقط عبر SFTP مع تثبيت بصمة المضيف،
+ثم يعيد التصنيفات والأعداد دون إظهار أسطر السجل الأصلية؛ قد تحتوي الأسطر أسماء لاعبين أو عناوين IP.
+هذا المسار لا يستدعي Gemini ولا يفتح أي صلاحية كتابة.
+
 ## الفصل بين القراءة والكتابة
 
 - `SftpReader` (`src/starsboxpvp/sftp_client.py`): الوحيد المفعّل — `read_file/read_text`,
