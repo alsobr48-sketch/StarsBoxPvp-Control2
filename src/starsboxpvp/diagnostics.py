@@ -210,7 +210,7 @@ RULES: tuple[Rule, ...] = (
     ),
     _rule(
         "java_generic",
-        r"(java\.(?:lang|util)\.|Exception|Caused by:)",
+        r"(\b[A-Za-z_$][A-Za-z0-9_.$]*(?:Exception|Error|Throwable)\b|Caused by:)",
         "ERROR", "WARN",
         "Java exception (unclassified)",
         "An exception was thrown; the surrounding stack trace determines ownership.",
