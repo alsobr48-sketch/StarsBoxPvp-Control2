@@ -17,7 +17,7 @@ from typing import Any, Callable
 from .tool_orchestrator import ReadOnlyToolRouter
 
 _API_ROOT = "https://generativelanguage.googleapis.com/v1beta/models"
-_DEFAULT_MODEL = "gemini-2.5-flash"
+_DEFAULT_MODEL = "gemini-3.8-flash"
 _MAX_QUESTION_CHARS = 4000
 _MAX_RESPONSE_BYTES = 1_000_000
 _MAX_ROUNDS = 4
