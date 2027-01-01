@@ -1,0 +1,112 @@
+"""Tests for Gemini function calling restricted to read-only tools."""
+
+from __future__ import annotations
+
+import io
+import json
+import unittest
+from urllib.error import HTTPError
+from unittest.mock import Mock
+
+from starsboxpvp.gemini_tools import GeminiReadOnlyAgent, GeminiToolError
+
+
+class FakeRouter:
+    def __init__(self, tools=None):
+        self.tools = tools or ("server.status", "server.tps", "server.read_file")
+        self.calls = []
+
+    def available_tools(self):
+        return self.tools
+
+    def dispatch(self, name, args):
+        self.calls.append((name, args))
+        if name == "server.tps":
+            return {"tool": name, "mode": "read-only", "data": {"response": "20.0"}}
+        if name == "server.read_file":
+            return {"tool": name, "mode": "read-only", "data": {"content": "safe"}}
+        return {"tool": name, "mode": "read-only", "data": {}}
+
+
+def response(parts):
+    return io.BytesIO(json.dumps({"candidates": [{"content": {"parts": parts}}]}).encode())
+
+
+class GeminiReadOnlyAgentTests(unittest.TestCase):
+    def test_only_available_read_tools_are_declared(self):
+        router = FakeRouter(("server.tps", "server.read_file"))
+        agent = GeminiReadOnlyAgent(router, api_key="fake-key", model="gemini-test")
+        names = {item["name"] for item in agent._declarations()}
+        self.assertEqual(names, {"get_server_tps", "read_server_text_file"})
+        path_tool = next(item for item in agent._declarations()
+                         if item["name"] == "read_server_text_file")
+        self.assertEqual(path_tool["parameters"]["required"], ["path"])
+
+    def test_function_call_is_routed_then_summarized(self):
+        router = FakeRouter(("server.tps",))
+        agent = GeminiReadOnlyAgent(
+            router, api_key="fake-key",
+            opener=Mock(side_effect=[
+                response([{"functionCall": {"name": "get_server_tps", "args": {}}}]),
+                response([{"text": "TPS is 20.0."}]),
+            ]),
+        )
+        result = agent.ask("Check server TPS.")
+        self.assertEqual(router.calls, [("server.tps", {})])
+        self.assertEqual(result["answer"], "TPS is 20.0.")
+        self.assertEqual(result["mode"], "read-only")
+        self.assertEqual(result["executed_actions"], [])
+        self.assertEqual(result["tool_calls"], [{"function": "get_server_tps", "ok": True}])
+
+    def test_unknown_function_is_rejected_without_dispatch(self):
+        router = FakeRouter(("server.tps",))
+        agent = GeminiReadOnlyAgent(
+            router, api_key="fake-key",
+            opener=Mock(side_effect=[
+                response([{"functionCall": {"name": "stop_server", "args": {}}}]),
+                response([{"text": "I cannot perform that action."}]),
+            ]),
+        )
+        result = agent.ask("Stop the server.")
+        self.assertEqual(router.calls, [])
+        self.assertFalse(result["tool_calls"][0]["ok"])
+
+    def test_bad_arguments_are_handled_by_router_without_leaking_error(self):
+        router = FakeRouter(("server.tps",))
+        router.dispatch = Mock(side_effect=RuntimeError("password=hidden-value"))
+        agent = GeminiReadOnlyAgent(
+            router, api_key="fake-key",
+            opener=Mock(side_effect=[
+                response([{"functionCall": {"name": "get_server_tps", "args": {"command": "stop"}}}]),
+                response([{"text": "The read request was rejected."}]),
+            ]),
+        )
+        result = agent.ask("Run a bad command.")
+        self.assertFalse(result["tool_calls"][0]["ok"])
+        self.assertNotIn("hidden-value", json.dumps(result))
+
+    def test_api_key_is_header_not_url(self):
+        router = FakeRouter(("server.tps",))
+        opener = Mock(side_effect=[response([{"text": "No call needed."}])])
+        agent = GeminiReadOnlyAgent(router, api_key="secret-test-key", opener=opener)
+        agent.ask("Explain.")
+        request = opener.call_args.args[0]
+        self.assertNotIn("secret-test-key", request.full_url)
+        self.assertEqual(request.get_header("X-goog-api-key"), "secret-test-key")
+
+    def test_http_error_body_is_not_exposed(self):
+        router = FakeRouter(("server.tps",))
+        error = HTTPError("https://example.invalid", 403, "denied", {}, io.BytesIO(b"private-body"))
+        agent = GeminiReadOnlyAgent(router, api_key="fake-key", opener=Mock(side_effect=error))
+        with self.assertRaisesRegex(GeminiToolError, "HTTP 403") as caught:
+            agent.ask("Check TPS.")
+        self.assertNotIn("private-body", str(caught.exception))
+
+    def test_question_length_is_bounded(self):
+        agent = GeminiReadOnlyAgent(FakeRouter(), api_key="fake-key")
+        with self.assertRaisesRegex(GeminiToolError, "4000"):
+            agent.ask("x" * 4001)
+
+
+if __name__ == "__main__":
+    unittest.main()
