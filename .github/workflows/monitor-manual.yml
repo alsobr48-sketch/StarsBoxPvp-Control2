@@ -1,0 +1,58 @@
+name: "Monitor — Manual connectivity check"
+
+# Manual TCP reachability check using the monitoring engine.
+# Explicit operator action via "Run workflow" — that click is the
+# authorization for this single manual run. No login, no commands.
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "اختبار الوصول إلى"
+        required: true
+        default: both
+        type: choice
+        options:
+          - both
+          - sftp_only
+          - rcon_only
+      timeout_seconds:
+        description: "مهلة الاتصال (ثوانٍ)"
+        required: true
+        default: "10"
+        type: choice
+        options:
+          - "5"
+          - "10"
+          - "15"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: starsboxpvp-connectivity-monitor
+  cancel-in-progress: false
+
+jobs:
+  monitor:
+    name: TCP reachability (manual)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      PYTHONPATH: src
+      TEST_TARGET: ${{ inputs.target }}
+      CONNECT_TIMEOUT: ${{ inputs.timeout_seconds }}
+      MC_SFTP_HOST: ${{ vars.MC_SFTP_HOST }}
+      MC_SFTP_PORT: ${{ vars.MC_SFTP_PORT }}
+      MC_RCON_HOST: ${{ vars.MC_RCON_HOST }}
+      MC_RCON_PORT: ${{ vars.MC_RCON_PORT }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run connectivity monitor (manual)
+        run: python -m starsboxpvp.monitor

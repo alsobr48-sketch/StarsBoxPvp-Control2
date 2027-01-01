@@ -1,0 +1,16 @@
+# Pinned development/CI dependencies for StarsBoxPvp.
+# Runtime monitoring (connectivity) uses only the Python standard library.
+# PyYAML: local config/plugin.yml parsing. Paramiko: future approved SFTP phase.
+# Verified locally on 2026-12-31: full suite incl. Paramiko loopback SFTP
+# (RSA + ECDSA pinned host keys) passes on these exact versions.
+PyYAML==6.0.5
+paramiko==5.1.0
+# Transitive dependencies of paramiko, pinned at the versions resolved
+# and verified locally (with `python -m pip check` in CI) so CI installs
+# are reproducible instead of floating to whatever is newest that day.
+bcrypt==5.1.0
+cryptography==51.0.1
+invoke==3.0.4
+PyNaCl==1.6.2
+cffi==2.1.1
+pycparser==3.12
