@@ -14,8 +14,13 @@ on:
           - server.latest_log_diagnostics
           - server.plugin_files
           - server.read_file
+          - ai.ask
       path:
         description: "Server-relative path (only for server.read_file)"
+        required: false
+        type: string
+      question:
+        description: "Natural-language question for Gemini (only with ai.ask)"
         required: false
         type: string
 permissions:
@@ -98,3 +103,21 @@ jobs:
           else
             python -m starsboxpvp.readonly_server --tool "${{ inputs.tool }}"
           fi
+      - name: Run Gemini read-only assistant
+        if: inputs.tool == 'ai.ask'
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
+          MC_RCON_HOST: ${{ vars.MC_RCON_HOST }}
+          MC_RCON_PORT: ${{ vars.MC_RCON_PORT }}
+          MC_RCON_PASSWORD: ${{ secrets.MC_RCON_PASSWORD }}
+          MC_SFTP_HOST: ${{ vars.MC_SFTP_HOST }}
+          MC_SFTP_PORT: ${{ vars.MC_SFTP_PORT }}
+          MC_SFTP_USERNAME: ${{ vars.MC_SFTP_USERNAME }}
+          MC_SFTP_HOST_KEY_SHA256: ${{ vars.MC_SFTP_HOST_KEY_SHA256 }}
+          MC_SFTP_PASSWORD: ${{ secrets.MC_SFTP_PASSWORD }}
+          SELECTED_QUESTION: ${{ inputs.question }}
+        run: |
+          set -euo pipefail
+          python -m starsboxpvp.readonly_server --ask "$SELECTED_QUESTION"
+
