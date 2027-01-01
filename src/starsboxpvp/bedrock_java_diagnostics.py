@@ -101,20 +101,21 @@ def _config_summaries(sftp: SftpReader) -> dict[str, Any]:
     floodgate_status, floodgate_root = _read_yaml_config(sftp, floodgate_dir)
 
     bedrock = _mapping(geyser_root.get("bedrock"))
-    remote = _mapping(geyser_root.get("remote"))
+    java = _mapping(geyser_root.get("java"))
     geyser = {
         "status": geyser_status,
         "top_level_keys": sorted(str(key) for key in geyser_root.keys())[:60],
         "bedrock_section_keys": sorted(str(key) for key in bedrock.keys())[:40],
-        "remote_section_keys": sorted(str(key) for key in remote.keys())[:40],
-        "remote_section_type": "mapping" if isinstance(geyser_root.get("remote"), dict) else ("missing" if "remote" not in geyser_root else "other"),
+        "java_section_keys": sorted(str(key) for key in java.keys())[:40],
+        "java_section_type": "mapping" if isinstance(geyser_root.get("java"), dict) else ("missing" if "java" not in geyser_root else "other"),
         "bedrock_port": _safe_port(bedrock.get("port")),
         "bedrock_address_mode": _address_mode(bedrock.get("address")),
-        "remote_port": _safe_port(remote.get("port")),
-        "remote_address_mode": _address_mode(remote.get("address")),
-        "remote_auth_type": _auth_type(remote.get("auth-type")),
+        "clone_remote_port": bedrock.get("clone-remote-port") if isinstance(bedrock.get("clone-remote-port"), bool) else None,
+        "java_port": _safe_port(java.get("port")),
+        "java_address_mode": _address_mode(java.get("address")),
+        "java_auth_type": _auth_type(java.get("auth-type")),
         "debug_mode": geyser_root.get("debug-mode") if isinstance(geyser_root.get("debug-mode"), bool) else None,
-        "floodgate_key_file_configured": bool(geyser_root.get("floodgate-key-file")),
+        "floodgate_key_file_explicitly_configured": bool(geyser_root.get("floodgate-key-file")),
     }
     floodgate = {
         "status": floodgate_status,
@@ -126,29 +127,36 @@ def _config_summaries(sftp: SftpReader) -> dict[str, Any]:
 
     if geyser_status != "ok":
         assessment = "Geyser configuration was not available for a complete check."
-    elif geyser["remote_auth_type"] == "floodgate":
-        if floodgate_status == "ok" and floodgate["key_file_configured"] and geyser["floodgate_key_file_configured"]:
-            assessment = "Geyser is configured for Floodgate authentication and both configs name a key file; key contents were not opened or compared."
+    elif geyser["java_auth_type"] == "floodgate":
+        if floodgate_status == "ok" and floodgate["key_file_configured"]:
+            assessment = "Geyser Java authentication is set to Floodgate and the Floodgate plugin config names a key file. On a same-server Geyser-Spigot/Floodgate setup, Geyser can auto-load that plugin key; key contents were not opened or compared."
         else:
-            assessment = "Geyser requests Floodgate authentication, but one or more Floodgate config/key-file indicators are missing or unreadable."
+            assessment = "Geyser requests Floodgate authentication, but the Floodgate config/key-file indicator is missing or unreadable."
+    elif geyser["java_auth_type"] in {"online", "offline"}:
+        assessment = "Geyser Java authentication is set to " + geyser["java_auth_type"] + ", not Floodgate. Bedrock users will not use Floodgate authentication with this setting."
     else:
-        assessment = "Geyser is not configured with the explicit Floodgate authentication mode; compare this with the intended Java/Bedrock login design."
+        assessment = "Geyser Java authentication type was not found under the expected java section; inspect the reported schema keys before considering any change."
 
     return {"geyser": geyser, "floodgate": floodgate, "assessment": assessment}
 
 
-def _exception_context(log_text: str) -> list[dict[str, Any]]:
+def _exception_context(
+    log_text: str, candidate_line_numbers: list[int] | None = None
+) -> list[dict[str, Any]]:
     lines = log_text.splitlines()
+    candidate_indices = {number - 1 for number in (candidate_line_numbers or []) if number > 0}
     records: list[dict[str, Any]] = []
     seen: set[tuple[int, str]] = set()
     for index, line in enumerate(lines):
         match = _EXCEPTION_RE.search(line)
-        if not match:
-            if not re.search(r"\b(?:Exception|Caused by:)\b", line, re.IGNORECASE):
-                continue
-            exception_type = "unclassified_exception"
-        else:
-            exception_type = match.group(1)
+        is_exception_candidate = (
+            index in candidate_indices
+            or match is not None
+            or re.search(r"\bException\b|Caused by:", line, re.IGNORECASE) is not None
+        )
+        if not is_exception_candidate:
+            continue
+        exception_type = match.group(1) if match else "unclassified_exception"
         key = (index + 1, exception_type)
         if key in seen:
             continue
@@ -218,7 +226,8 @@ def diagnose_bedrock_java(sftp: SftpReader) -> dict[str, Any]:
             "first_line": item["first_line"],
         }
         for item in classified.get("findings", [])
-        if item.get("category") in {"java_generic", "java_runtime", "paper_core", "plugin_load"}
+        if item.get("category") in {"java_generic", "java_runtime", "plugin_load"}
+        and item.get("severity") in {"ERROR", "WARN"}
     ]
 
     return {
@@ -228,7 +237,9 @@ def diagnose_bedrock_java(sftp: SftpReader) -> dict[str, Any]:
             "geyser_floodgate_event_counts": geyser_events,
             "geyser_floodgate_warning_line_numbers": geyser_warning_lines,
             "java_related_findings": java_findings,
-            "java_exceptions": _exception_context(log_text),
+            "java_exceptions": _exception_context(
+                log_text, [item["first_line"] for item in java_findings]
+            ),
         },
         "privacy": "Only safe configuration metadata and Java class/method identifiers are returned; raw log lines, exception messages, IPs, player identifiers and key contents are withheld.",
     }
