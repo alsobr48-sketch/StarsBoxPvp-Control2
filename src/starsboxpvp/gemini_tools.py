@@ -92,7 +92,7 @@ class GeminiReadOnlyAgent:
         api_key: str | None = None,
         model: str | None = None,
         *,
-        timeout: float = 30.0,
+        timeout: float = 90.0,
         opener: Callable[..., Any] = urlopen,
     ) -> None:
         self._router = router
@@ -104,8 +104,8 @@ class GeminiReadOnlyAgent:
             raise GeminiToolError("GEMINI_API_KEY is not configured.")
         if not self.model or len(self.model) > 100 or any(ch.isspace() for ch in self.model):
             raise GeminiToolError("GEMINI_MODEL is invalid.")
-        if not 0 < self.timeout <= 60:
-            raise GeminiToolError("Gemini timeout must be between 0 and 60 seconds.")
+        if not 0 < self.timeout <= 120:
+            raise GeminiToolError("Gemini timeout must be between 0 and 120 seconds.")
 
     def _declarations(self) -> list[dict[str, Any]]:
         available = set(self._router.available_tools())
@@ -132,7 +132,11 @@ class GeminiReadOnlyAgent:
             "contents": contents,
             "tools": [{"functionDeclarations": self._declarations()}],
             "toolConfig": {"functionCallingConfig": {"mode": "AUTO"}},
-            "generationConfig": {"temperature": 0.2, "maxOutputTokens": 2048},
+            "generationConfig": {
+                "temperature": 0.2,
+                "maxOutputTokens": 2048,
+                "thinkingConfig": {"thinkingLevel": "LOW"},
+            },
         }
         endpoint = f"{_API_ROOT}/{quote(self.model, safe='-._')}:generateContent"
         request = Request(
