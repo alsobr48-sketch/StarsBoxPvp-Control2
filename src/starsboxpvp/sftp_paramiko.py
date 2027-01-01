@@ -15,6 +15,7 @@ Safety properties:
 from __future__ import annotations
 
 from pathlib import Path
+import stat as stat_module
 from typing import Optional
 
 from .sftp_client import (
@@ -153,10 +154,22 @@ class ParamikoSftpTransport:
                 SftpEntry(
                     path=item.filename,
                     size=item.st_size,
-                    is_directory=bool(item.st_mode and (item.st_mode & 0o170000) == 0o040000),
+                    is_directory=bool(item.st_mode and stat_module.S_ISDIR(item.st_mode)),
+                    is_symlink=bool(item.st_mode and stat_module.S_ISLNK(item.st_mode)),
                 )
             )
         return entries
+
+    def lstat(self, remote_relative_path: str) -> SftpEntry:
+        """Inspect a remote path without following symbolic links."""
+        sftp = self._require_sftp()
+        attrs = sftp.lstat(remote_relative_path)
+        return SftpEntry(
+            path=remote_relative_path,
+            size=attrs.st_size,
+            is_directory=bool(attrs.st_mode and stat_module.S_ISDIR(attrs.st_mode)),
+            is_symlink=bool(attrs.st_mode and stat_module.S_ISLNK(attrs.st_mode)),
+        )
 
     def stat(self, remote_relative_path: str) -> SftpEntry:
         sftp = self._require_sftp()
@@ -164,7 +177,8 @@ class ParamikoSftpTransport:
         return SftpEntry(
             path=remote_relative_path,
             size=attrs.st_size,
-            is_directory=bool(attrs.st_mode and (attrs.st_mode & 0o170000) == 0o040000),
+            is_directory=bool(attrs.st_mode and stat_module.S_ISDIR(attrs.st_mode)),
+            is_symlink=bool(attrs.st_mode and stat_module.S_ISLNK(attrs.st_mode)),
         )
 
     def write_bytes(self, remote_relative_path: str, data: bytes) -> None:
