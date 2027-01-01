@@ -130,7 +130,10 @@ class WorkflowContractTests(unittest.TestCase):
             "- name: Run ChatGPT-triggered direct SFTP log diagnostics", 1
         )[1].split("- name: Run one RCON read-only operation", 1)[0]
         self.assertIn("secrets.MC_SFTP_PASSWORD", direct)
-        self.assertIn("vars.MC_SFTP_HOST_KEY_SHA256", direct)
+        self.assertIn("steps.sftp_host_key_pin.outputs.sha256", direct)
+        self.assertIn("config/sftp_host_key_sha256.txt", text)
+        self.assertIn("id: sftp_host_key_pin", text)
+        self.assertNotIn("vars.MC_SFTP_HOST_KEY_SHA256", direct)
         self.assertIn("--tool server.latest_log_diagnostics", direct)
         self.assertNotIn("secrets.MC_RCON_PASSWORD", direct)
         self.assertNotIn("GEMINI_API_KEY", direct)
