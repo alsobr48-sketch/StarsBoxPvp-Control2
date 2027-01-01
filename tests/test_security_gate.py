@@ -65,6 +65,16 @@ class SecurityGateTests(unittest.TestCase):
         self.assertFalse(decision.allowed)
         self.assertTrue(any("disabled in code" in r for r in decision.reasons))
 
+    def test_apply_denied_without_trusted_gate_approval_id(self):
+        gate = SafetyGate(level=PermissionLevel.APPLY, enable_apply=True)
+        decision = gate.evaluate(req(
+            "apply_edit", PermissionLevel.APPLY, path="plugins/x/config.yml",
+            path_allowed=True, backup_verified=True, content_verified=True,
+            manual_approval_id="APR-FAKE-123", post_check="verify startup",
+        ))
+        self.assertFalse(decision.allowed)
+        self.assertTrue(any("gate-level approval id" in reason for reason in decision.reasons))
+
     def test_apply_requires_every_control(self):
         gate = SafetyGate(
             level=PermissionLevel.APPLY, enable_apply=True,
