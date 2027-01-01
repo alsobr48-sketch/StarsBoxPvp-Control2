@@ -52,6 +52,7 @@ The optional hosted assistant is implemented separately in `src/starsboxpvp/gemi
 It can call only the read-only functions advertised by `ReadOnlyToolRouter`:
 
 - server status, online players, TPS, version, and loaded plugins (RCON);
+- a combined `diagnose_server` function that gathers player count only, TPS, Paper/Minecraft version, and loaded plugins in one bounded RCON call sequence.
 - redacted latest-log diagnostics, plugin JAR listing, and allowlisted text/config reads (SFTP).
 
 Every function request is validated by the router and `SafetyGate`. Unknown function names,
