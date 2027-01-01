@@ -41,6 +41,11 @@ class GeminiPlannerTests(unittest.TestCase):
         with self.assertRaisesRegex(GeminiError, "GEMINI_API_KEY"):
             GeminiPlanner(api_key="")
 
+    def test_default_model_uses_supported_gemini_3_8_flash(self) -> None:
+        with patch.dict("os.environ", {}, clear=True):
+            planner = GeminiPlanner(api_key="fake-test-key")
+        self.assertEqual(planner.model, "gemini-3.8-flash")
+
     def test_rejects_missing_findings(self) -> None:
         planner = GeminiPlanner(api_key="fake-test-key")
         with self.assertRaisesRegex(GeminiError, "findings"):
