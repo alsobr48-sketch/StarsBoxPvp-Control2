@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import os
 import stat
+import time
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote
 from urllib.request import Request, urlopen
@@ -24,6 +25,8 @@ _MAX_ROUNDS = 4
 _MAX_TOOL_CALLS = 8
 _MAX_TOOL_RESULT_BYTES = 256 * 1024
 _MAX_TOTAL_TOOL_BYTES = 512 * 1024
+_RETRYABLE_HTTP_CODES = frozenset({429, 500, 502, 503, 504})
+_MAX_HTTP_RETRIES = 2
 
 _SYSTEM_INSTRUCTION = """You are the read-only operations assistant for a Minecraft Paper server.
 Use declared functions to retrieve facts when needed. Never claim a live check
@@ -150,21 +153,37 @@ class GeminiReadOnlyAgent:
             },
             method="POST",
         )
-        try:
-            with self._opener(request, timeout=self.timeout) as response:
-                raw = response.read(_MAX_RESPONSE_BYTES + 1)
-            if len(raw) > _MAX_RESPONSE_BYTES:
-                raise GeminiToolError("Gemini response exceeds the 1 MiB safety limit.")
-            parsed = json.loads(raw)
-        except HTTPError as exc:
-            raise GeminiToolError(f"Gemini API request failed (HTTP {exc.code}).") from None
-        except (URLError, TimeoutError, OSError):
-            raise GeminiToolError("Gemini API request failed due to a network or timeout error.") from None
-        except (ValueError, UnicodeDecodeError, TypeError):
-            raise GeminiToolError("Gemini API returned an unreadable response.") from None
-        if not isinstance(parsed, dict):
-            raise GeminiToolError("Gemini API returned an invalid response.")
-        return parsed
+        for attempt in range(_MAX_HTTP_RETRIES + 1):
+            try:
+                with self._opener(request, timeout=self.timeout) as response:
+                    raw = response.read(_MAX_RESPONSE_BYTES + 1)
+                if len(raw) > _MAX_RESPONSE_BYTES:
+                    raise GeminiToolError("Gemini response exceeds the 1 MiB safety limit.")
+                parsed = json.loads(raw)
+                if not isinstance(parsed, dict):
+                    raise GeminiToolError("Gemini API returned an invalid response.")
+                return parsed
+            except HTTPError as exc:
+                if exc.code in _RETRYABLE_HTTP_CODES and attempt < _MAX_HTTP_RETRIES:
+                    retry_after = None
+                    try:
+                        retry_after = float(exc.headers.get("Retry-After", ""))
+                    except (AttributeError, TypeError, ValueError):
+                        pass
+                    delay = min(12.0, max(1.0, retry_after if retry_after is not None
+                                           else 3.0 * (2 ** attempt)))
+                    try:
+                        exc.close()
+                    except Exception:
+                        pass
+                    time.sleep(delay)
+                    continue
+                raise GeminiToolError(f"Gemini API request failed (HTTP {exc.code}).") from None
+            except (URLError, TimeoutError, OSError):
+                raise GeminiToolError("Gemini API request failed due to a network or timeout error.") from None
+            except (ValueError, UnicodeDecodeError, TypeError):
+                raise GeminiToolError("Gemini API returned an unreadable response.") from None
+        raise GeminiToolError("Gemini API request could not be completed after bounded retries.")
 
     def ask(self, question: str) -> dict[str, Any]:
         if not isinstance(question, str) or not question.strip() or len(question) > _MAX_QUESTION_CHARS:
