@@ -1,13 +1,14 @@
 # Gemini advisory planner
 
-This is an optional AI analysis layer. It sends a bounded, structured report
-created from a **local log file supplied by the operator** to Google Gemini.
-It does not fetch server files, connect to SFTP/RCON, invoke tools, write files,
-or change server state.
+This file documents the **local advisory planner** in `src/starsboxpvp/ai_agent.py`.
+It sends a bounded, structured report created from a local log file supplied by the
+operator to Google Gemini. It does not fetch server files, connect to SFTP/RCON,
+invoke tools, write files, or change server state. The separate hosted read-only
+Function Calling agent is documented below.
 
 ## Configuration
 
-Add these in GitHub only when ready to run the future hosted workflow:
+For the local planner, provide the API key through the local environment. The same `GEMINI_MODEL` selection is also used by the hosted read-only agent in GitHub Actions:
 
 - Repository Secret: `GEMINI_API_KEY` — Google AI Studio API key.
 - Repository Variable (optional): `GEMINI_MODEL` — model ID. Defaults to
@@ -41,9 +42,7 @@ Output is JSON and includes `mode: advisory-only` and an empty
 - HTTP error bodies are not printed, to avoid accidental credential leakage.
 - This does not unlock `APPLY` or replace the existing `SafetyGate`.
 
-This integration is deliberately advisory-only. Live SFTP/RCON credentials,
-host-key fingerprints, workflow dispatch, and production actions remain
-separate operator-controlled phases.
+This local planner remains advisory-only. It is separate from the hosted read-only Function Calling mode described below.
 
 
 ## Separate read-only function-calling mode
@@ -62,7 +61,4 @@ agent has no shell, arbitrary RCON, SFTP write, STAGE, or APPLY function. Tool r
 the number of calls are bounded. API credentials are read from `GEMINI_API_KEY` and sent
 in the `x-goog-api-key` header.
 
-To use the manual Actions workflow, add a newly generated `GEMINI_API_KEY` as a repository
-Secret, optionally set `GEMINI_MODEL` as a Variable, and configure at least one service
-(RCON or SFTP). Select `ai.ask` and enter a natural-language question. No live request is
-made until the workflow is manually dispatched.
+To use the hosted read-only mode, `GEMINI_API_KEY` must be a repository Secret and at least one server service must be configured. It can be launched manually with `ai.ask`; ChatGPT can also start the dedicated read-only diagnostic by updating `.github/trigger-gemini-readonly.txt`. A successful live RCON diagnostic was recorded on 1 January 2027. SFTP production access remains unverified.
