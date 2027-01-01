@@ -118,7 +118,7 @@ StarsBoxPvp/
 - `server.players` أو `server.tps` أو `server.version` أو `server.plugins`: قراءة منفردة.
 - `ai.ask`: سؤال طبيعي يوجهه Gemini إلى أدوات القراءة المسموحة.
   
-يمكن لـChatGPT أيضًا بدء التشخيص بتحديث الملف المخصص `.github/trigger-gemini-readonly.txt`؛ لا تحتاج إلى الضغط على Run workflow لذلك المسار.
+يمكن لـChatGPT أيضًا بدء فحص RCON المباشر بتحديث الملف المخصص `.github/trigger-gemini-readonly.txt` مع أول سطر `RCON_DIAGNOSTICS_DIRECT`؛ لا يحتاج هذا المسار إلى طلب Gemini أو الضغط على Run workflow.
 
 **آخر فحص حي ناجح:** [Actions run #53179539209](https://github.com/alsobr48-sketch/StarsBoxPvp-Control2/actions/runs/53179539209). أعاد لاعبًا واحدًا، وTPS ‏20.0 في الفترات الثلاث، وPaper 1.21.11-133، و14 إضافة.
 
