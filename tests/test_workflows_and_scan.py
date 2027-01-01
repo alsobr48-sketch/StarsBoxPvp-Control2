@@ -33,7 +33,7 @@ class WorkflowContractTests(unittest.TestCase):
         text = read(".github/workflows/monitor-scheduled.yml")
         self.assertIn('cron: "*/5 * * * *"', text)
         self.assertIn("ENABLE_SCHEDULED_CHECKS", text)
-        self.assertIn("actions/cache@v4", text)
+        self.assertIn("actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9", text)
         self.assertIn("path: logs/", text)
         self.assertIn("starsboxpvp-monitor-state-${{ github.ref_name }}-", text)
         self.assertIn("steps.gate.outputs.enabled == 'true'", text)
