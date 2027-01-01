@@ -123,6 +123,22 @@ class WorkflowContractTests(unittest.TestCase):
         self.assertIn("secrets.MC_RCON_PASSWORD", gemini_step)
         self.assertIn("secrets.MC_SFTP_PASSWORD", gemini_step)
 
+    def test_chatgpt_push_request_can_run_direct_sftp_without_gemini(self):
+        text = read(".github/workflows/readonly-server-manual.yml")
+        self.assertIn("SFTP_LOG_DIAGNOSTICS_DIRECT", text)
+        direct = text.split(
+            "- name: Run ChatGPT-triggered direct SFTP log diagnostics", 1
+        )[1].split("- name: Run one RCON read-only operation", 1)[0]
+        self.assertIn("secrets.MC_SFTP_PASSWORD", direct)
+        self.assertIn("vars.MC_SFTP_HOST_KEY_SHA256", direct)
+        self.assertIn("--tool server.latest_log_diagnostics", direct)
+        self.assertNotIn("secrets.MC_RCON_PASSWORD", direct)
+        self.assertNotIn("GEMINI_API_KEY", direct)
+        self.assertEqual(
+            text.count("steps.chatgpt_request.outputs.mode != 'SFTP_LOG_DIAGNOSTICS_DIRECT'"),
+            2,
+        )
+
     def test_chatgpt_push_request_can_run_direct_rcon_without_gemini(self):
         text = read(".github/workflows/readonly-server-manual.yml")
         self.assertIn("id: chatgpt_request", text)
