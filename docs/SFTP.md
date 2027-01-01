@@ -24,6 +24,34 @@
 `logs/latest.log` فقط، ويعيد التصنيفات والأعداد دون أسطر السجل الأصلية.
 هذا المسار لا يستدعي Gemini ولا يفتح أي صلاحية كتابة.
 
+## فحص Geyser/Floodgate وتحذيرات Java
+
+الأداة `server.bedrock_java_diagnostics` تقرأ إعدادات Geyser وFloodgate و`logs/latest.log`
+مع إرجاع metadata فقط؛ لا تقرأ محتوى ملفات المفاتيح.
+الأداة `server.java_warning_diagnostics` تقارن تحذيرات Java مع أسماء ملفات JAR المثبتة،
+وتعيد إطارات Java وأسماء الأنواع/الدوال وإصدارات الإضافات المستخرجة من أسماء JAR أو
+رموز إصدار صريحة في سجل الإقلاع. لا تعيد رسائل السجل الأصلية.
+
+نتيجة القراءة الحية بتاريخ 2027-01-01:
+- Geyser `java.auth-type=floodgate`، وFloodgate يحدد ملف مفتاح في إعداداته.
+  منفذ Bedrock المضبوط هو `10020`. لم تُقرأ ملفات المفاتيح ولم تُقارن محتوياتها.
+- رسائل Geyser/Floodgate في السجل: 22 INFO و2 WARN و0 ERROR.
+- تحذير Java واحد عند السطر 205، ظهر ضمن سياق ViaVersion. لم يُكتشف نوع استثناء
+  محدد أو Stack Trace أو Event class؛ لذلك لا يمكن الجزم أن ViaVersion هو السبب.
+- جرد 14 إضافة. الإصدارات المستخرجة تشمل ViaVersion 5.13.2 وViaBackwards 5.13.2
+  وGeyser 2.13.0-SNAPSHOT. إصدار Floodgate لم يظهر في اسم JAR أو سجل الإقلاع المقروء.
+
+فحص RCON الحي في [run #53190649519](https://github.com/alsobr48-sketch/StarsBoxPvp-Control2/actions/runs/53190649519)
+أظهر Paper 1.21.11-133 وTPS 20.0 في قياسات 1 و5 و15 دقيقة، ولا يعرض أسماء اللاعبين.
+لم تُجر أي تغييرات على ملفات السيرفر.
+
+التوافق المرجعي: إصدار ViaVersion 5.13.2 يدعم Paper ويعلن التوافق مع Minecraft Java
+1.21.x، كما يدعم عملاء 26.4.1؛ وتذكر وثائق Geyser أن تشغيل Geyser-Spigot ممكن على
+Paper 1.20.5 فما فوق مع Java 21 أو أحدث، وأن ViaVersion يمكّن خادم Java الأقدم من قبول
+نسخة Java التي يحاكيها Geyser. لذلك لا تثبت البيانات الحالية وجود تعارض إصدار.
+راجع [ViaVersion 5.13.2](https://github.com/ViaVersion/ViaVersion/releases) و
+[إصدارات Geyser المدعومة](https://geysermc.org/wiki/geyser/supported-versions/).
+
 ## الفصل بين القراءة والكتابة
 
 - `SftpReader` (`src/starsboxpvp/sftp_client.py`): الوحيد المفعّل — `read_file/read_text`,
