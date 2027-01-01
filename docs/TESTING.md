@@ -1,7 +1,6 @@
 # StarsBoxPvp — الاختبارات
 
-كل الاختبارات محلية: Mock Servers على loopback وملفات مؤقتة، دون أي اتصال بالإنتاج أو إنترنت.
-تُشغَّل تلقائيًا في CI عند كل Push/PR (`.github/workflows/ci.yml`).
+اختبارات الوحدة محلية: Mock Servers على loopback وملفات مؤقتة، ولا تتصل بسيرفر الإنتاج. Workflow CI ينزّل المصدر والاعتماديات من GitHub/PyPI، لكنه لا يتصل بـMCServerHost. اختبار RCON الإنتاجي موثق منفصلًا ولا يُعاد ضمن CI.
 
 ## التشغيل
 
@@ -12,9 +11,7 @@ python3 scripts/validate_yaml.py .github/workflows
 python3 scripts/security_scan.py
 ```
 
-> عدد الاختبارات الدقيق ونتيجته الأخيرة موثّقان في
-> [reports/AUTONOMOUS_ENGINEERING_REPORT.md](../reports/AUTONOMOUS_ENGINEERING_REPORT.md)
-> (من آخر تشغيل كامل لهذه المهمة). لا تعتمد على رقم مكتوب هنا من الذاكرة — أعد التشغيل دائمًا.
+> آخر CI ناجح قبل تدقيق الملفات الحالي شغّل **165 اختبار وحدة** في 0.430 ثانية، واجتاز YAML ومسح الأسرار. التشغيل الجديد بعد التعديلات الحالية هو المرجع النهائي لعدد الاختبارات.
 
 ## تغطية المكونات
 
@@ -25,6 +22,7 @@ python3 scripts/security_scan.py
 | `test_diagnostics.py` | تصنيف Java/Plugin/Config/Connection/Memory/Permissions/Geyser، تمييز ERROR/WARN/INFO، دمج التكرارات، إخفاء الأسرار من التقارير |
 | `test_sftp_client.py` | Path Traversal بأشكالها، الجذور غير المسموحة، حدود الحجم والقوائم، إعادة محاولة محدودة بلا تسريب، بصمة المضيف وتطبيع RSA SHA2، رفض الكاتب الدائم |
 | `test_sftp_paramiko_local_server.py` | بروتوكول SFTP حقيقي عبر Paramiko على loopback: قراءة وقوائم وstat بمفتاحي RSA وECDSA مثبتين، رفض بصمة خاطئة ورفض كلمة مرور خاطئة |
+| `test_sftp_paramiko_transport.py` | إغلاق SSHClient عند فشل فتح قناة SFTP بعد نجاح اتصال SSH |
 | `test_dependency_versions.py` | حواجز إصدارات: PyYAML لا يقل عن 6.0.5 وParamiko لا يقل عن 5.1.0، وتثبيتات `requirements-dev.txt` (المباشرة والانتقالية) لا تنحرف بصمت |
 | `test_security_matrix_180.py` | 180 مدخلًا عدائيًا مستقلًا: 60 مسار Path Traversal، و60 محاولة حقن RCON، و60 قيمة سرية للتحقق من التنقيح |
 | `test_gemini_tools.py` | Gemini function calling: قائمة الدوال المتاحة، استدعاء RCON قراءة فقط، رفض الدوال المجهولة، عدم تسريب الأخطاء، وحماية مفتاح API |\n| `test_readonly_server.py` | إعدادات CLI، رفض الإعدادات الناقصة/المنافذ الخاطئة، والتحقق من عدم تسريب تفاصيل الاستثناء |
@@ -35,7 +33,7 @@ python3 scripts/security_scan.py
 | `test_config_manager.py` | صيغ YAML/JSON/Properties سليمة وفاسدة، مقارنة مقنّعة الأسرار، تحقق مخطط (مفقود/نوع/نطاق/اختيار/مجهول)، حساسية المفاتيح، Dry Run، Stage ثم Rollback يعيد الأصل بهاشه |
 | `test_security_gate.py` | READ افتراضي، رفض APPLY من البيئة ومن أي متغير، STAGE بضوابطها، APPLY بلا تفعيل كودي وبلا موافقة/نسخة/تحقق/فحص لاحق، عمليات مجهولة |
 | `test_security_audit_regressions.py` | انحدارات الدورة الأمنية: وجهة استعادة ملف، مانيفست بمجلدات خبيثة، مصدر داخل جذر النسخ، مانيفست تراجع مهيض، plugin.yml ضخم، مسح أسرار غير مقتبسة |
-| `test_workflows_and_scan.py` | عقود الملفات: مرحلة أولى يدوية بلا Secrets وبلا جدولة، CI بفحوصه، بوابة المجدول، لا self-hosted، أقل صلاحيات ومهلات وتزامن، ومسح المستودع فارغ النتائج |
+| `test_workflows_and_scan.py` | عقود الملفات: تنزيل PR من مستودع المصدر (بما في ذلك Fork)، مرحلة أولى يدوية، CI، بوابة المجدول، أدوات القراءة الحية، أقل صلاحيات ومهلات وتزامن، ومسح الأسرار |
 
 ## سيناريوهات إلزامية مُثبتة آليًا
 
