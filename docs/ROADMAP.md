@@ -1,42 +1,34 @@
 # StarsBoxPvp — خارطة الطريق وحالة الجاهزية
 
-آخر تدقيق موثق: 1 يناير 2027. المستودع: `alsobr48-sketch/StarsBoxPvp-Control2`، الفرع `main`.
-
-القاعدة الحاكمة: القراءة الحية مفعّلة عبر قائمة RCON ثابتة فقط. لا تغييرات ملفات أو إعدادات أو عالم السيرفر، ولا أوامر إدارية أو APPLY.
+آخر تحقق حي: 1 يناير 2027. المستودع: `alsobr48-sketch/StarsBoxPvp-Control2`، الفرع `main`.
 
 ## الحالة المؤكدة
 
-| القدرة | الحالة |
+| المجال | الحالة |
 |---|---|
-| RCON الحي من GitHub Actions | **نجح**؛ ChatGPT شغّل `server.diagnostics` مباشرة دون Gemini وأعاد استجابة حقيقية من السيرفر |
-| عدد اللاعبين | لاعب واحد وقت الفحص؛ الأسماء لا تُعاد أو تُحفظ |
-| TPS | 20.0 / 20.0 / 20.0 لفترات 1 و5 و15 دقيقة |
-| إصدار السيرفر | Paper 1.21.11-133 / Minecraft 1.21.11؛ تمت معالجة رد Paper المؤقت بإعادة محاولة محدودة |
-| الإضافات | 14 إضافة محمّلة |
-| Gemini Function Calling | **نجح حيًا** على `gemini-3.8-flash` واستدعى `diagnose_server` |
-| تشغيل ChatGPT عبر GitHub | **نجح**؛ يوجد مسار مباشر `RCON_DIAGNOSTICS_DIRECT` ينفذ `server.diagnostics` دون اعتماد على Gemini |
-| SFTP إلى MCServerHost | **لم يتصل**؛ محاولة [run #53184949477](https://github.com/alsobr48-sketch/StarsBoxPvp-Control2/actions/runs/53184949477) أثبتت أن حقول SFTP الخمسة فارغة، فرفض الفحص المسبق قبل SSH. أضيف مسار مباشر وآمن، وينتظر الإعدادات |
-| النسخ الاحتياطي/إدارة الإضافات/الإعدادات | أدوات محلية واختبارات؛ لا تُنفّذ على السيرفر |
-| الكتابة وAPPLY والأوامر الإدارية | **مقفلة**؛ لا يوجد مسار إنتاجي للكتابة |
+| RCON | ناجح عبر GitHub Actions؛ قائمة قراءة ثابتة، وعدد اللاعبين فقط دون أسماء، وTPS وإصدار Paper والإضافات |
+| SFTP | ناجح ببصمة SSH مثبتة؛ تمت قراءة `logs/latest.log` وجرد ملفات JAR |
+| Paper | Paper 1.21.11-133 / Minecraft 1.21.11 |
+| الأداء | آخر تقرير أعاد TPS ‏20.0 خلال 1 و5 و15 دقيقة |
+| سجل الإنتاج | فحص 322 سطرًا: 299 INFO و22 WARN وسطر UNKNOWN واحد؛ ظهر تحذير Java واحد قابل للتصنيف خارج نطاق Bedrock عند السطر 205 |
+| تحذير Java | سياق السطر يذكر ViaVersion، لكن لا يوجد Exception أو Event Class أو Stack Frame؛ لا يوجد إسناد سببي مؤكد |
+| الإضافات | 14 ملف JAR إجمالًا؛ التقرير الحالي يعرض 12 إضافة خارج نطاق Bedrock وإصداراتها حيث أمكن استخراجها |
+| التقرير الموحد | `server.full_diagnostics` يجمع RCON وSFTP في أداة واحدة، ويستبعد نتائج Bedrock من تقرير المشكلات |
+| النسخ الاحتياطي الإنتاجي | غير منفذ؛ الأداة الحالية محلية فقط |
+| التعديل الإنتاجي | SFTP Writer معطل وAPPLY مقفل؛ لا أوامر إدارية أو shell |
 
-## تشغيلات مرجعية
+## تشغيلات التحقق
 
-- آخر تشخيص RCON مباشر من ChatGPT (دون Gemini): [Actions run #53182768810](https://github.com/alsobr48-sketch/StarsBoxPvp-Control2/actions/runs/53182768810)
-- CI بعد إضافة فحص SFTP المباشر وحجب أدلة السجل: **176 اختبارًا ناجحًا**، وتجميع Python وتوافق الاعتماديات وYAML ومسح الأسرار كلها ناجحة: [run #53185188703](https://github.com/alsobr48-sketch/StarsBoxPvp-Control2/actions/runs/53185188703).
+- التقرير الموحد الحي: [run #53193296014](https://github.com/alsobr48-sketch/StarsBoxPvp-Control2/actions/runs/53193296014).
+- فحص سجل الإنتاج عبر SFTP: [run #53192460914](https://github.com/alsobr48-sketch/StarsBoxPvp-Control2/actions/runs/53192460914).
+- إسناد تحذير Java وجرد الإضافات: [run #53192612404](https://github.com/alsobr48-sketch/StarsBoxPvp-Control2/actions/runs/53192612404).
+- CI: [202 اختبارًا ناجحًا، YAML ناجح، ومسح أسرار ناجح — run #53193484658](https://github.com/alsobr48-sketch/StarsBoxPvp-Control2/actions/runs/53193484658).
 
-## الملفات والتعديلات
+## المراحل المتبقية
 
-- `.github/workflows/readonly-server-manual.yml`: تشغيل يدوي أو طلب ChatGPT مخصص؛ وضع `RCON_DIAGNOSTICS_DIRECT` يشغّل RCON مباشرة ولا يعتمد على Gemini.
-- `src/starsboxpvp/tool_orchestrator.py`: قائمة الأدوات الثابتة، ومنها التشخيص المجمّع.
-- `src/starsboxpvp/gemini_tools.py`: Gemini Function Calling، مع إعادة محاولة محدودة للضغط وإرجاع نتائج التشخيص دون طلب تلخيص ثانٍ.
-- `src/starsboxpvp/rcon_client.py`: Source RCON بأوامر `list/tps/version/plugins` فقط، مع إغلاق stream/socket عند كل مسار فشل.
-- `src/starsboxpvp/sftp_paramiko.py`: تحقق SSH ببصمة موثوقة؛ لا نعد SFTP حيًا قبل اختبار مستقل.
+1. بناء نسخ احتياطي إنتاجي مشفّر خارج السيرفر، مع قائمة مسارات صريحة وحدود حجم وعدد ملفات ومانيفست SHA-256.
+2. فك تشفير النسخة والتحقق من كل hash ثم اختبار استعادة إلى مجلد جديد فارغ؛ لا يُسمح بالكتابة فوق ملفات موجودة.
+3. اعتماد آلية لقطة متسقة لعالم Minecraft قبل تضمينه؛ نسخ region files أثناء تغيّرها قد ينتج نسخة غير متسقة.
+4. بعد إثبات النسخ والاستعادة، تصميم تطبيق تغييرات لملف واحد محدد مع backup verified وmanual approval وpost-check وسجل تدقيق.
 
-## ما بقي
-
-1. اختبار SFTP الحي فقط بعد توفر بصمة SSH موثوقة وبيانات الدخول المطلوبة.
-2. إضافة تقرير تشخيص ملفات `latest.log` بعد نجاح SFTP.
-3. تصميم النسخ الاحتياطي/الاستعادة على السيرفر كمرحلة منفصلة، مع تحقق واسترجاع تجريبي.
-4. لا يُفتح أي تعديل إنتاجي أو APPLY قبل مراجعة منفصلة وموافقة صريحة.
-
-الخطة المجانية في MCServerHost قد تُدخل السيرفر في وضع النوم عند عدم وجود لاعبين؛ RCON لا يوقظه. ولا يعني فحص واحد ناجح أن الخدمة ستظل متاحة دائمًا.
+لا توجد أي كتابة أو تعديل أو حذف على MCServerHost حتى الآن. نجاح الاتصال لا يعني تفعيل SFTP Writer أو صلاحيات APPLY.

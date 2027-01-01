@@ -3,13 +3,12 @@
 # StarsBoxPvp
 
 نظام تحكم ومراقبة آمن لسيرفر Minecraft **Paper 1.21.11** (Java 21) المستضاف على **MCServerHost**،
-يجعل هذا المستودع مركز التحكم والإصدارات والاختبارات وإدارة القراءة الحية للسيرفر عبر **RCON**، مع طبقة **SFTP** جاهزة للاختبار
+يجعل هذا المستودع مركز التحكم والإصدارات والاختبارات وإدارة القراءة الحية للسيرفر عبر **RCON** و**SFTP**
 باستخدام **GitHub Actions** — بأقل صلاحيات، ودون أي كلمة مرور داخل المستودع، وبدون Self-hosted Runner.
 
-> 🛡️ **الحالة المتحققة في 1 يناير 2027:** نجح اتصال RCON الحي من GitHub Actions، ونفّذ Gemini
-> فحصًا للقراءة فقط أعاد عدد اللاعبين وTPS والإصدار وقائمة الإضافات. لا يوجد حتى الآن اتصال SFTP حي موثّق،
-> ولا كتابة ملفات أو أوامر إدارية أو تعديل عالم السيرفر؛ بوابة APPLY ما زالت مقفلة.
-> الاختبارات المحلية تستخدم Mock، أما نتيجة RCON الحية فتُوثق منفصلة في [docs/RCON.md](docs/RCON.md).
+> 🛡️ **الحالة المتحققة في 1 يناير 2027:** نجح RCON وSFTP حيًا عبر GitHub Actions؛
+> التقرير الموحّد يجمع حالة Paper وTPS والسجل وإصدارات الإضافات، مع إخفاء هويات اللاعبين وأسطر السجل.
+> القراءة فقط مفعّلة؛ لم نرفع أو نعدّل أو نحذف ملفات الإنتاج، ولم ننفذ أوامر إدارية أو نلمس العالم.
 
 ---
 
@@ -22,8 +21,9 @@
 | تشخيص سجلات Minecraft مصنّفة (Java/Paper/Plugins/Geyser/Permissions/Config/Connection/Memory) | ✅ على ملفات يزوّدها المشغّل |
 | Gemini Planner المحلي الاستشاري | ✅ منفصل عن الوكيل الحي؛ يرسل نتائج سجل محلي فقط |
 | Gemini Function Calling عبر GitHub Actions | ✅ اختبار حي ناجح باستخدام `gemini-3.8-flash` وأداة التشخيص المجمّعة |
-| SFTP آمن: قارئ فقط + سياسة مسارات + تثبيت بصمة مضيف + Paramiko (loopback مختبَر) | ✅ الاختبارات المحلية ناجحة؛ لم يُثبت اتصال MCServerHost حيًا بعد |
+| SFTP آمن: قارئ فقط + سياسة مسارات + تثبيت بصمة مضيف + Paramiko | ✅ اتصال MCServerHost حي وقراءة السجل وجرد JARs نجحت |
 | RCON بقائمة قراءة فقط: `list`, `tps`, `version`, `plugins` | ✅ نجاح حي عبر GitHub Actions؛ الأوامر الأربعة تعمل في التشخيص المجمّع |
+| تقرير موحد RCON + SFTP: صحة Paper والسجل وإصدارات الإضافات | ✅ أداة `server.full_diagnostics` نجحت حيًا وعبر اختبارات CI |
 | نسخ احتياطي محلي بمانيفست SHA-256 وتحقق واستعادة لوجهة فارغة | ✅ محليًا |
 | جرد إضافات: إصدارات/اعتماديات/تعارضات/توافق Paper+Java/هاشات | ✅ محليًا (لا تنزيل أي إضافة) |
 | إدارة إعدادات YAML/JSON/Properties: تحقق/مقارنة/Dry Run/Stage/Rollback | ✅ محليًا (لا تعديل إنتاجي) |
@@ -54,7 +54,7 @@ StarsBoxPvp/
 │   ├── security_gate.py                ← READ / STAGE / APPLY(مقفل)
 │   ├── path_policy.py                  ← سياسة مسارات ومنع Traversal
 │   ├── sftp_client.py                  ← SFTP Reader + Writer مقفل + بصمة مضيف
-│   ├── sftp_paramiko.py                ← Transport Paramiko مع تثبيت مفتاح المضيف (لم يُتحقق حيًا بعد)
+│   ├── sftp_paramiko.py                ← Transport Paramiko مع تثبيت مفتاح المضيف (اتصال حي ناجح)
 │   ├── rcon_client.py                  ← RCON ببروتوكول كامل وقائمة بيضاء
 │   ├── gemini_tools.py                 ← Gemini Function Calling للقراءة فقط
 │   ├── tool_orchestrator.py            ← موجّه RCON/SFTP ثابت ومحدود
@@ -95,7 +95,7 @@ StarsBoxPvp/
 | `MC_SFTP_HOST` | عند إعداد SFTP |
 | `MC_SFTP_PORT` | عند إعداد SFTP |
 | `MC_SFTP_USERNAME` | عند إعداد SFTP |
-| `MC_SFTP_HOST_KEY_SHA256` | عند إعداد SFTP؛ بصمة SSH موثوقة تم التحقق منها، لا تخمّنها |
+| بصمة SFTP | مثبتة في `config/sftp_host_key_sha256.txt` ويحمّلها Workflow تلقائيًا |
 | `ENABLE_SCHEDULED_CHECKS` | اختياري؛ اتركه غائبًا لتعطيل المراقبة المجدولة |
 
 ### 2) Secrets (سرية)
@@ -106,7 +106,7 @@ StarsBoxPvp/
 |---|---|
 | `MC_RCON_PASSWORD` | مصادقة RCON لأدوات القراءة المسموحة |
 | `GEMINI_API_KEY` | Gemini Function Calling والتشخيص الحي |
-| `MC_SFTP_PASSWORD` | مطلوب فقط عند اختبار SFTP؛ لا يُستخدم في فحص RCON |
+| `MC_SFTP_PASSWORD` | قراءة السجل وجرد ملفات الإضافات والتقرير الموحّد |
 
 لا تضع أي قيمة سرية في README أو ملفات المشروع. لا تحتاج إلى تغيير الأسرار التي تعمل حاليًا.
 
@@ -114,13 +114,13 @@ StarsBoxPvp/
 
 افتح **Actions ← StarsBoxPvp — Manual read-only server tools ← Run workflow** ثم اختر:
 
-- `server.diagnostics`: فحص واحد يجمع عدد اللاعبين فقط، وTPS، وإصدار Paper، وقائمة الإضافات.
-- `server.players` أو `server.tps` أو `server.version` أو `server.plugins`: قراءة منفردة.
-- `ai.ask`: سؤال طبيعي يوجهه Gemini إلى أدوات القراءة المسموحة.
+- `server.full_diagnostics`: تقرير كامل واحد يجمع RCON وSFTP؛ عدد اللاعبين دون أسماء، TPS، Paper، تحذيرات السجل خارج نطاق Bedrock، وإصدارات JAR.
+- `server.diagnostics`: فحص RCON فقط؛ و`server.players` أو `server.tps` أو `server.version` أو `server.plugins`: قراءات منفردة.
+- `ai.ask`: سؤال طبيعي يوجهه Gemini إلى أدوات القراءة المسموحة، ويمكنه استدعاء التقرير الكامل.
   
-يمكن لـChatGPT أيضًا بدء فحص RCON المباشر بتحديث الملف المخصص `.github/trigger-gemini-readonly.txt` مع أول سطر `RCON_DIAGNOSTICS_DIRECT`؛ لا يحتاج هذا المسار إلى طلب Gemini أو الضغط على Run workflow.
+يمكن لـChatGPT بدء فحص RCON مباشر عبر `RCON_DIAGNOSTICS_DIRECT`، أو تشغيل التقرير الموحّد عبر `FULL_SERVER_DIAGNOSTICS_DIRECT` بتحديث `.github/trigger-gemini-readonly.txt`؛ كلاهما لا يحتاج إلى Gemini.
 
-**آخر فحص حي مباشر من ChatGPT:** [Actions run #53182768810](https://github.com/alsobr48-sketch/StarsBoxPvp-Control2/actions/runs/53182768810). أعاد لاعبًا واحدًا، وTPS ‏20.0 في الفترات الثلاث، وPaper 1.21.11-133، و14 إضافة. **CI:** [173 اختبارًا ناجحًا في run #53182768916](https://github.com/alsobr48-sketch/StarsBoxPvp-Control2/actions/runs/53182768916).
+**آخر تقرير موحّد حي:** [Actions run #53193296014](https://github.com/alsobr48-sketch/StarsBoxPvp-Control2/actions/runs/53193296014). أعاد لاعبًا واحدًا، TPS ‏20.0/20.0/20.0، Paper 1.21.11-133، و12 إضافة خارج النطاق المستبعد. فحص 322 سطرًا وأظهر تحذير Java واحدًا عند السطر 205 دون Stack Trace يثبت سببه. **CI:** [202 اختبارًا ناجحًا في run #53193484658](https://github.com/alsobr48-sketch/StarsBoxPvp-Control2/actions/runs/53193484658).
 
 ### 4) فحص TCP القديم (اختياري)
 
@@ -128,7 +128,7 @@ StarsBoxPvp/
 
 ### 5) فحص SFTP الحي
 
-طبقة SFTP موجودة ومختبرة على loopback، لكن محاولة التشغيل الحي [run #53184949477](https://github.com/alsobr48-sketch/StarsBoxPvp-Control2/actions/runs/53184949477) توقفت قبل الاتصال لأن إعدادات SFTP الخمسة فارغة في GitHub: `MC_SFTP_HOST`, `MC_SFTP_PORT`, `MC_SFTP_USERNAME`, `MC_SFTP_HOST_KEY_SHA256`, `MC_SFTP_PASSWORD`. أضفها إلى Variables/Secrets من لوحة الاستضافة وبصمة SSH الموثوقة، ثم يمكن لـChatGPT إعادة القراءة المباشرة. لا ترسل كلمة المرور أو البصمة في المحادثة.
+نجح اتصال SFTP الحي ببصمة SSH المثبتة، ونجحت قراءة `logs/latest.log` وجرد ملفات JAR. بصمة المضيف مثبتة في `config/sftp_host_key_sha256.txt`، وكلمة مرور SFTP موجودة في GitHub Secrets. راجع [docs/SFTP.md](docs/SFTP.md) و[docs/GITHUB_VARIABLES_AND_SECRETS.md](docs/GITHUB_VARIABLES_AND_SECRETS.md) لتفاصيل التشغيل.
 
 ---
 
@@ -193,8 +193,9 @@ PYTHONPATH=src python3 -m starsboxpvp.config_manager diff old.yml new.yml
 
 ## الخطوة التالية
 
-1. RCON وGemini يعملان للقراءة الحية؛ استخدم `server.diagnostics` لمراجعة الحالة.
-2. المتبقي هو التحقق الحي من SFTP ببصمة SSH موثوقة وبيانات الدخول المخصصة له.
-3. النسخ الاحتياطي الإنتاجي وتعديلات الملفات والإضافات وAPPLY مراحل منفصلة لم تُفتح بعد.
+1. استخدم `server.full_diagnostics` لمراجعة حالة RCON وSFTP في تقرير واحد.
+2. المرحلة التالية هي بناء نسخ احتياطي إنتاجي مشفّر مع فحص SHA-256 واختبار استعادة إلى مجلد جديد فارغ.
+3. نسخ العالم الحي يتطلب لقطة متسقة أو نافذة صيانة؛ لن يُنسخ أثناء تغيّر ملفاته دون ضمان الاتساق.
+4. تعديل ملفات الإنتاج وAPPLY والأوامر الإدارية لم تُفتح بعد.
 
-**لا توجد أوامر إدارة أو كتابة ملفات مفعّلة في هذا الإصدار.**
+**القراءة الحية مكتملة؛ المتبقي هو مرحلة النسخ الاحتياطي والتعافي قبل أي كتابة إنتاجية.**

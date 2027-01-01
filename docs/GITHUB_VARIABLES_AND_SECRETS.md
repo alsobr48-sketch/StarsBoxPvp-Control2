@@ -20,22 +20,19 @@
 
 | الاسم | الاستخدام |
 |---|---|
-| `MC_SFTP_PASSWORD` | كلمة مرور حساب SFTP لأدوات `server.latest_log_diagnostics` و`server.plugin_files` و`server.read_file` و`server.bedrock_java_diagnostics` و`server.java_warning_diagnostics` |
-| `MC_RCON_PASSWORD` | كلمة مرور RCON لأدوات `server.players` و`server.tps` و`server.version` و`server.plugins` و`server.diagnostics` وكذلك Gemini Function Calling |
+| `MC_SFTP_PASSWORD` | كلمة مرور SFTP لأدوات قراءة السجل وجرد JAR و`server.full_diagnostics` وبقية أدوات SFTP المصرح بها |
+| `MC_RCON_PASSWORD` | كلمة مرور RCON للقراءات المنفردة و`server.diagnostics` و`server.full_diagnostics` وGemini Function Calling |
 | `GEMINI_API_KEY` | مفتاح Google AI Studio لوضع `ai.ask` وطلب التشخيص الذي يطلقه ChatGPT؛ يحوّله Workflow إلى ملف مؤقت داخل Runner |
 
 أضفها من Settings ← Secrets and variables ← Actions ← Secrets. لا تضعها في Variables أو ملفات المستودع أو المحادثة. لا تُنشأ قيمة السر تلقائيًا؛ عند تشغيل `ai.ask` ينشئ Workflow ملفًا مؤقتًا في `$RUNNER_TEMP/gemini_api_key.txt` بصلاحية `600`، يقرأه البرنامج ثم يحذفه عند انتهاء الخطوة.
 
 ## نتيجة فحص SFTP الأخير
 
-نجح الاتصال الحي في [run #53187861573](https://github.com/alsobr48-sketch/StarsBoxPvp-Control2/actions/runs/53187861573).
-استُخرج مفتاح SSH من العنوان والمنفذ المحددين بخوارزمية `ssh-ed25519`، واستُخدمت بصمته
-للتحقق من جلسة SFTP التي قرأت `logs/latest.log` بنجاح. طريقة الاكتساب TOFU ولم يؤكدها
-MCServerHost من قناة مستقلة بعد. البصمة الحالية مثبتة في
-`config/sftp_host_key_sha256.txt`؛ لا تضف متغيرًا اسمه `MC_SFTP_HOST_KEY_SHA256`.
-
-نتيجة السجل: 245 سطرًا (222 INFO و22 WARN وسطر UNKNOWN واحد). حُجبت أسطر الأدلة
-الأصلية من سجل Actions لتجنب كشف أسماء اللاعبين وعناوين IP.
+الاتصال الحي عبر SFTP نجح، وقراءة `logs/latest.log` وجرد ملفات JAR يعملان. البصمة مثبتة في
+`config/sftp_host_key_sha256.txt`، وطريقة الاكتساب TOFU ولم يؤكدها MCServerHost من قناة مستقلة.
+التقرير الموحد الحي [run #53193296014](https://github.com/alsobr48-sketch/StarsBoxPvp-Control2/actions/runs/53193296014)
+قرأ 322 سطرًا؛ أعاد 299 INFO و22 WARN وسطر UNKNOWN واحد. عُرض تحذير Java غير المرتبط بـBedrock
+دون إظهار أي سطر أصلي أو بيانات لاعبين.
 
 ## طريقة تشغيل القراءة الحية
 
@@ -43,9 +40,9 @@ MCServerHost من قناة مستقلة بعد. البصمة الحالية مث
 2. أدوات SFTP تستخدم بصمة SSH المثبتة في `config/sftp_host_key_sha256.txt`؛ لا تُستخرج بصمة جديدة تلقائيًا في كل تشغيل.
 3. أضف Secret الخاص بالخدمة المختارة فقط.
 4. افتح Actions ← `StarsBoxPvp — Manual read-only server tools` ← Run workflow.
-5. اختر أداة واحدة. `server.diagnostics` يجمع عدد اللاعبين فقط وTPS والإصدار والإضافات عبر RCON؛ وتقرأ `server.bedrock_java_diagnostics` إعدادات Geyser/Floodgate دون مفاتيحها، بينما تربط `server.java_warning_diagnostics` تحذيرات Java بأسماء JAR وإصداراتها. استخدم `server.read_file` فقط لمسار نسبي ضمن allowlist.
+5. اختر `server.full_diagnostics` للتقرير الحي الموحّد الذي يحتاج بيانات RCON وSFTP، أو `server.diagnostics` لفحص RCON وحده. وتبقى أدوات SFTP الأخرى منفصلة حسب الحاجة.
 6. لاختيار `ai.ask`، أضف `GEMINI_API_KEY` وأسرار/Variables خدمة واحدة على الأقل (RCON أو SFTP)، ثم اكتب سؤالك.
-7. يوجد push-trigger مخصص عند تحديث `.github/trigger-gemini-readonly.txt`: `RCON_DIAGNOSTICS_DIRECT` لفحص RCON مباشر، و`SFTP_LOG_DIAGNOSTICS_DIRECT` لقراءة latest.log وتشخيصه دون Gemini، و`SFTP_BEDROCK_JAVA_DIAGNOSTICS_DIRECT` لفحص Geyser/Floodgate وإعدادات Java، و`SFTP_JAVA_WARNING_DIAGNOSTICS_DIRECT` لربط تحذيرات Java بإضافات JAR وإصداراتها دون كشف نصوص السجل، و`GEMINI_HEALTH_CHECK` لاختبار Gemini دون السيرفر؛ وأي نص آخر يرسل كسؤال قراءة فقط إلى Gemini. تقارير SFTP تحجب سطور الأدلة الأصلية حتى لا تظهر أسماء اللاعبين أو IPs. لا تضع أسرارًا أو أسماء لاعبين في الملف.
+7. يتوفر push-trigger مخصص عند تحديث `.github/trigger-gemini-readonly.txt`؛ من أوضاعه `RCON_DIAGNOSTICS_DIRECT` و`SFTP_LOG_DIAGNOSTICS_DIRECT` و`SFTP_JAVA_WARNING_DIAGNOSTICS_DIRECT` و`FULL_SERVER_DIAGNOSTICS_DIRECT` للتقرير الموحّد دون Gemini. أوضاع Gemini الأخرى تبقى قراءة فقط. لا تضع أسرارًا أو أسماء لاعبين في الملف.
 
 ## متغيرات داخلية
 
