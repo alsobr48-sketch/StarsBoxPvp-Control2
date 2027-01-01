@@ -22,8 +22,7 @@
 ## تشغيلات مرجعية
 
 - آخر تشخيص RCON مباشر من ChatGPT (دون Gemini): [Actions run #53182768810](https://github.com/alsobr48-sketch/StarsBoxPvp-Control2/actions/runs/53182768810)
-- أحدث CI ناجح قبل هذا التحديث: 173 اختبارًا، تجميع Python، توافق الاعتماديات، YAML، ومسح الأسرار: [run #53182677333](https://github.com/alsobr48-sketch/StarsBoxPvp-Control2/actions/runs/53182677333)
-- CI المرتبط بطلب التشخيص المباشر: [run #53182768916](https://github.com/alsobr48-sketch/StarsBoxPvp-Control2/actions/runs/53182768916).
+- CI على نفس SHA الخاص بطلب التشخيص المباشر: **173 اختبارًا ناجحًا**، تجميع Python وتوافق الاعتماديات وYAML ومسح الأسرار كلها ناجحة: [run #53182768916](https://github.com/alsobr48-sketch/StarsBoxPvp-Control2/actions/runs/53182768916).
 
 ## الملفات والتعديلات
 
