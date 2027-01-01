@@ -88,6 +88,7 @@ class WorkflowContractTests(unittest.TestCase):
         self.assertIn("timeout-minutes: 8", text)
         self.assertIn("server.latest_log_diagnostics", text)
         self.assertIn("server.read_file", text)
+        self.assertIn("server.diagnostics", text)
         self.assertNotIn("shell.exec", text)
         self.assertNotIn("server.stop", text)
         job_env = text.split("    steps:", 1)[0]
