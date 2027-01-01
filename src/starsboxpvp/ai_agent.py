@@ -106,6 +106,10 @@ class GeminiPlanner:
             if len(evidence) > 500:
                 evidence = evidence[:500]
             evidence_index[evidence] = category
+            try:
+                count = int(item.get("count", 1))
+            except (TypeError, ValueError, OverflowError):
+                raise GeminiError("Diagnostic report contains an invalid finding count.") from None
             safe_findings.append({
                 "category": category[:80],
                 "severity": severity[:16],
