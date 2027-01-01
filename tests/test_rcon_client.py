@@ -82,7 +82,7 @@ class MockRconServer:
                         return
                 elif packet_type == 2:  # command
                     if payload == "":
-                        conn.sendall(encode(packet_id, 2, ""))
+                        conn.sendall(encode(packet_id, 0, ""))
                     else:
                         self.received_commands.append(payload)
                         conn.sendall(encode(packet_id, 0, RESPONSES.get(payload, "mock-ok")))
