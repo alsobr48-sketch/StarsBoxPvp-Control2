@@ -46,7 +46,7 @@ class ReadOnlyToolRouter:
     def available_tools(self) -> tuple[str, ...]:
         available = ["server.status"]
         if self._rcon is not None:
-            available.extend(["server.players", "server.tps", "server.version", "server.plugins"])
+            available.extend(["server.players", "server.tps", "server.version", "server.plugins", "server.diagnostics"])
         if self._sftp is not None:
             available.extend(["server.latest_log_diagnostics",
                               "server.plugin_files", "server.read_file"])
@@ -66,6 +66,18 @@ class ReadOnlyToolRouter:
             self._require_read("status")
             return ToolResult(tool, {"rcon_configured": self._rcon is not None,
                                      "sftp_configured": self._sftp is not None}).to_dict()
+
+        if tool == "server.diagnostics":
+            if args:
+                raise ToolDispatchError("this tool accepts no arguments")
+            if self._rcon is None:
+                raise ToolDispatchError("RCON client is not configured")
+            # One bounded function call gathers the four fixed READ commands.
+            # Player names/identifiers are withheld by server.players.
+            results = {}
+            for name in ("server.players", "server.tps", "server.version", "server.plugins"):
+                results[name.removeprefix("server.")] = self.dispatch(name)["data"]
+            return ToolResult(tool, results).to_dict()
 
         rcon_commands = {
             "server.players": ("list", "list"),
