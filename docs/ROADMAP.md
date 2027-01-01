@@ -8,10 +8,10 @@
 
 | القدرة | الحالة |
 |---|---|
-| RCON الحي من GitHub Actions | **نجح**؛ فحص `diagnose_server` أعاد استجابة حقيقية من السيرفر |
+| RCON الحي من GitHub Actions | **نجح**؛ ChatGPT شغّل `server.diagnostics` مباشرة دون Gemini وأعاد استجابة حقيقية من السيرفر |
 | عدد اللاعبين | لاعب واحد وقت الفحص؛ الأسماء لا تُعاد أو تُحفظ |
 | TPS | 20.0 / 20.0 / 20.0 لفترات 1 و5 و15 دقيقة |
-| إصدار السيرفر | Paper 1.21.11-133 / Minecraft 1.21.11 |
+| إصدار السيرفر | Paper 1.21.11-133 / Minecraft 1.21.11؛ تمت معالجة رد Paper المؤقت بإعادة محاولة محدودة |
 | الإضافات | 14 إضافة محمّلة |
 | Gemini Function Calling | **نجح حيًا** على `gemini-3.8-flash` واستدعى `diagnose_server` |
 | تشغيل ChatGPT عبر GitHub | **نجح**؛ يوجد مسار مباشر `RCON_DIAGNOSTICS_DIRECT` ينفذ `server.diagnostics` دون اعتماد على Gemini |
@@ -21,16 +21,16 @@
 
 ## تشغيلات مرجعية
 
-- التشخيص الحي الناجح: [Actions run #53179539209](https://github.com/alsobr48-sketch/StarsBoxPvp-Control2/actions/runs/53179539209)
-- CI ناجح عند SHA `409e5ac2f62f8d8700bdf08ad1444bfb6e270dba4130f3879bbde25ee7458917`: [run #53179539280](https://github.com/alsobr48-sketch/StarsBoxPvp-Control2/actions/runs/53179539280)
-- آخر CI قبل تدقيق الملفات الحالي: 165 اختبارًا ناجحًا، YAML ناجح، وفحص أسرار ناجح. ستُحدَّث النتيجة بعد تغييرات التدقيق الحالية.
+- آخر تشخيص RCON مباشر من ChatGPT (دون Gemini): [Actions run #53182768810](https://github.com/alsobr48-sketch/StarsBoxPvp-Control2/actions/runs/53182768810)
+- أحدث CI ناجح قبل هذا التحديث: 173 اختبارًا، تجميع Python، توافق الاعتماديات، YAML، ومسح الأسرار: [run #53182677333](https://github.com/alsobr48-sketch/StarsBoxPvp-Control2/actions/runs/53182677333)
+- CI المرتبط بطلب التشخيص المباشر: [run #53182768916](https://github.com/alsobr48-sketch/StarsBoxPvp-Control2/actions/runs/53182768916).
 
 ## الملفات والتعديلات
 
-- `.github/workflows/readonly-server-manual.yml`: تشغيل يدوي أو طلب ChatGPT مخصص؛ الأدوات قراءة فقط.
+- `.github/workflows/readonly-server-manual.yml`: تشغيل يدوي أو طلب ChatGPT مخصص؛ وضع `RCON_DIAGNOSTICS_DIRECT` يشغّل RCON مباشرة ولا يعتمد على Gemini.
 - `src/starsboxpvp/tool_orchestrator.py`: قائمة الأدوات الثابتة، ومنها التشخيص المجمّع.
 - `src/starsboxpvp/gemini_tools.py`: Gemini Function Calling، مع إعادة محاولة محدودة للضغط وإرجاع نتائج التشخيص دون طلب تلخيص ثانٍ.
-- `src/starsboxpvp/rcon_client.py`: Source RCON بأوامر `list/tps/version/plugins` فقط.
+- `src/starsboxpvp/rcon_client.py`: Source RCON بأوامر `list/tps/version/plugins` فقط، مع إغلاق stream/socket عند كل مسار فشل.
 - `src/starsboxpvp/sftp_paramiko.py`: تحقق SSH ببصمة موثوقة؛ لا نعد SFTP حيًا قبل اختبار مستقل.
 
 ## ما بقي
