@@ -123,6 +123,21 @@ class WorkflowContractTests(unittest.TestCase):
         self.assertIn("secrets.MC_RCON_PASSWORD", gemini_step)
         self.assertIn("secrets.MC_SFTP_PASSWORD", gemini_step)
 
+    def test_chatgpt_push_request_can_run_direct_rcon_without_gemini(self):
+        text = read(".github/workflows/readonly-server-manual.yml")
+        self.assertIn("id: chatgpt_request", text)
+        self.assertIn("RCON_DIAGNOSTICS_DIRECT", text)
+        direct = text.split("- name: Run ChatGPT-triggered direct RCON diagnostic", 1)[1].split(
+            "- name: Run one RCON read-only operation", 1
+        )[0]
+        self.assertIn("secrets.MC_RCON_PASSWORD", direct)
+        self.assertIn("--tool server.diagnostics", direct)
+        self.assertNotIn("GEMINI_API_KEY", direct)
+        self.assertIn(
+            "steps.chatgpt_request.outputs.mode != 'RCON_DIAGNOSTICS_DIRECT'",
+            text,
+        )
+
     def test_yaml_workflows_parse_when_pyyaml_available(self):
         try:
             import yaml
