@@ -18,10 +18,14 @@ from .tool_orchestrator import ReadOnlyToolRouter
 from .gemini_tools import GeminiReadOnlyAgent, GeminiToolError
 
 
+class ReadOnlyConfigError(ValueError):
+    """Safe configuration error containing setting names only."""
+
+
 def _required(name: str) -> str:
     value = os.environ.get(name, "").strip()
     if not value:
-        raise ValueError(f"required configuration is missing: {name}")
+        raise ReadOnlyConfigError(f"required configuration is missing: {name}")
     return value
 
 
@@ -30,9 +34,9 @@ def _port(name: str) -> int:
     try:
         value = int(raw)
     except ValueError:
-        raise ValueError(f"invalid port configuration: {name}") from None
+        raise ReadOnlyConfigError(f"invalid port configuration: {name}") from None
     if not 1 <= value <= 65535:
-        raise ValueError(f"invalid port configuration: {name}")
+        raise ReadOnlyConfigError(f"invalid port configuration: {name}")
     return value
 
 
@@ -51,6 +55,20 @@ def run_tool(tool: str, path: str | None = None) -> dict[str, object]:
 
         sftp_reader = None
         if tool in sftp_tools:
+            required_sftp = (
+                "MC_SFTP_HOST",
+                "MC_SFTP_PORT",
+                "MC_SFTP_USERNAME",
+                "MC_SFTP_HOST_KEY_SHA256",
+                "MC_SFTP_PASSWORD",
+            )
+            missing_sftp = [
+                name for name in required_sftp if not os.environ.get(name, "").strip()
+            ]
+            if missing_sftp:
+                raise ReadOnlyConfigError(
+                    "missing required SFTP configuration: " + ", ".join(missing_sftp)
+                )
             sftp_transport = ParamikoSftpTransport(
                 host=_required("MC_SFTP_HOST"),
                 port=_port("MC_SFTP_PORT"),
@@ -179,7 +197,7 @@ def main(argv: list[str] | None = None) -> int:
         error = {"ok": False, "error_type": type(exc).__name__}
         # RconError messages are explicitly credential-free; GeminiToolError
         # messages expose only sanitized HTTP/status categories, never bodies.
-        if isinstance(exc, (RconError, GeminiToolError)):
+        if isinstance(exc, (RconError, GeminiToolError, ReadOnlyConfigError)):
             error["error"] = str(exc)
         print(json.dumps(error, ensure_ascii=False), file=sys.stderr)
         return 2
