@@ -23,12 +23,27 @@ jobs:
     env:
       PYTHONPATH: src
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-        with:
-          # Use the branch ref: checkout@v4 treats 64-character SHA-256 IDs
-          # as branch names, so passing a commit ID here cannot be fetched.
-          ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
+      - name: Download repository source (Git SHA-256 compatible)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/repository.zip"
+          extract="$RUNNER_TEMP/repository"
+          mkdir -p "$extract"
+          curl --fail --location --retry 3 --silent --show-error \
+            -H "Accept: application/vnd.github+json" \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            "https://api.github.com/repos/$GITHUB_REPOSITORY/zipball/$GITHUB_REF_NAME" \
+            --output "$archive"
+          unzip -q "$archive" -d "$extract"
+          shopt -s dotglob nullglob
+          entries=("$extract"/*)
+          if [ "${#entries[@]}" -ne 1 ] || [ ! -d "${entries[0]}" ]; then
+            echo "Unexpected repository archive layout" >&2
+            exit 1
+          fi
+          cp -a "${entries[0]}"/. "$GITHUB_WORKSPACE"/
 
       - name: Set up Python
         uses: actions/setup-python@v5
