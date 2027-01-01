@@ -1,0 +1,92 @@
+"""Tests for the fixed read-only tool router."""
+from __future__ import annotations
+
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+
+from starsboxpvp.security_gate import SafetyGate
+from starsboxpvp.sftp_client import SftpEntry, SftpReader
+from starsboxpvp.tool_orchestrator import ReadOnlyToolRouter, ToolDispatchError
+
+
+class FakeRcon:
+    def __init__(self):
+        self.commands = []
+
+    def execute_readonly(self, command):
+        self.commands.append(command)
+        return {"list": "There are 1 players online", "tps": "20.0",
+                "version": "Paper mock", "plugins": "Plugins (1): Test"}[command]
+
+
+class FakeSftpTransport:
+    def read_bytes(self, path, max_bytes):
+        return {"logs/latest.log": b"[Server thread/INFO]: Done (1.0s)!",
+                "server.properties": b"motd=StarsBoxPvp"}[path]
+
+    def list_dir(self, path):
+        return [SftpEntry("Test.jar", 10, False), SftpEntry("readme.txt", 2, False)]
+
+    def stat(self, path):
+        return SftpEntry(path, 10, False)
+
+    def write_bytes(self, path, data):
+        raise AssertionError("writes must never be called")
+
+    def close(self):
+        pass
+
+
+class ReadOnlyRouterTests(unittest.TestCase):
+    def setUp(self):
+        self.rcon = FakeRcon()
+        self.sftp = SftpReader(FakeSftpTransport(), sleep=lambda _: None)
+        self.router = ReadOnlyToolRouter(gate=SafetyGate(), rcon=self.rcon, sftp=self.sftp)
+
+    def test_fixed_tool_inventory(self):
+        self.assertEqual(len(self.router.available_tools()), 8)
+        self.assertNotIn("server.execute", self.router.available_tools())
+
+    def test_rcon_reads_use_only_fixed_commands(self):
+        self.assertIn("20.0", self.router.dispatch("server.tps")["data"]["response"])
+        self.assertEqual(self.rcon.commands, ["tps"])
+
+    def test_latest_log_returns_diagnostics_not_raw_log(self):
+        result = self.router.dispatch("server.latest_log_diagnostics")
+        self.assertEqual(result["mode"], "read-only")
+        self.assertIn("findings", result["data"])
+        self.assertNotIn("content", result["data"])
+
+    def test_plugin_inventory_is_filtered_to_jars(self):
+        result = self.router.dispatch("server.plugin_files")
+        self.assertEqual([x["path"] for x in result["data"]["plugins"]], ["Test.jar"])
+
+    def test_read_file_requires_exact_arguments_and_allowlisted_path(self):
+        with self.assertRaises(ToolDispatchError):
+            self.router.dispatch("server.read_file", {"path": "../secret"})
+        with self.assertRaises(ToolDispatchError):
+            self.router.dispatch("server.read_file", {"path": "server.properties", "extra": 1})
+        result = self.router.dispatch("server.read_file", {"path": "server.properties"})
+        self.assertEqual(result["data"]["content"], "motd=StarsBoxPvp")
+
+    def test_unknown_and_write_tools_are_rejected(self):
+        for name in ("shell.exec", "server.stop", "server.write_file", "unknown"):
+            with self.assertRaises(ToolDispatchError):
+                self.router.dispatch(name)
+
+    def test_status_reports_configuration_not_live_connection(self):
+        result = self.router.dispatch("server.status")
+        self.assertTrue(result["data"]["rcon_configured"])
+        self.assertTrue(result["data"]["sftp_configured"])
+
+    def test_missing_rcon_is_reported_without_network_activity(self):
+        router = ReadOnlyToolRouter(gate=SafetyGate())
+        with self.assertRaises(ToolDispatchError):
+            router.dispatch("server.players")
+
+
+if __name__ == "__main__":
+    unittest.main()
