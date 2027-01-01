@@ -42,7 +42,7 @@ def _port(name: str) -> int:
 
 def run_tool(tool: str, path: str | None = None) -> dict[str, object]:
     rcon_tools = {"server.players", "server.tps", "server.version", "server.plugins", "server.diagnostics"}
-    sftp_tools = {"server.latest_log_diagnostics", "server.plugin_files", "server.read_file", "server.bedrock_java_diagnostics"}
+    sftp_tools = {"server.latest_log_diagnostics", "server.plugin_files", "server.read_file", "server.bedrock_java_diagnostics", "server.java_warning_diagnostics"}
     rcon = None
     sftp_transport = None
     try:
@@ -171,7 +171,7 @@ def main(argv: list[str] | None = None) -> int:
     mode.add_argument("--tool", choices=[
         "server.players", "server.tps", "server.version", "server.plugins", "server.diagnostics",
         "server.latest_log_diagnostics", "server.plugin_files", "server.read_file",
-        "server.bedrock_java_diagnostics",
+        "server.bedrock_java_diagnostics", "server.java_warning_diagnostics",
     ])
     mode.add_argument("--ask", default=None, help="Natural-language question for the read-only Gemini agent.")
     mode.add_argument("--gemini-health-check", action="store_true",
