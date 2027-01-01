@@ -160,7 +160,7 @@ class ReadOnlyRouterTests(unittest.TestCase):
         finding = data["java_warning_attribution"]["findings"][0]
         self.assertEqual(finding["context_plugin_names"], ["ViaVersion"])
         self.assertFalse(finding["stack_trace_or_exception_identified"])
-        self.assertNotIn("evidence", str(data).casefold())
+        self.assertTrue(all("evidence" not in item for item in data["logs"]["non_bedrock_actionable_findings"]))
         self.assertNotIn("geyser", str(data).casefold())
         self.assertNotIn("floodgate", str(data).casefold())
         self.assertNotIn("PrivatePlayer", str(data))

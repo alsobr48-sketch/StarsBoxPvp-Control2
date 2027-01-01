@@ -146,7 +146,7 @@ class WorkflowContractTests(unittest.TestCase):
         self.assertIn("SFTP_LOG_DIAGNOSTICS_DIRECT", text)
         direct = text.split(
             "- name: Run ChatGPT-triggered direct SFTP log diagnostics", 1
-        )[1].split("- name: Run one RCON read-only operation", 1)[0]
+        )[1].split("- name: Run ChatGPT-triggered combined full server diagnostic", 1)[0]
         self.assertIn("secrets.MC_SFTP_PASSWORD", direct)
         self.assertIn("steps.sftp_host_key_pin.outputs.sha256", direct)
         self.assertIn("config/sftp_host_key_sha256.txt", text)
@@ -165,7 +165,7 @@ class WorkflowContractTests(unittest.TestCase):
         self.assertIn("SFTP_BEDROCK_JAVA_DIAGNOSTICS_DIRECT", text)
         direct = text.split(
             "- name: Run ChatGPT-triggered Geyser Floodgate and Java diagnostics", 1
-        )[1].split("- name: Run one RCON read-only operation", 1)[0]
+        )[1].split("- name: Run ChatGPT-triggered Java warning attribution", 1)[0]
         self.assertIn("secrets.MC_SFTP_PASSWORD", direct)
         self.assertIn("steps.sftp_host_key_pin.outputs.sha256", direct)
         self.assertIn("--tool server.bedrock_java_diagnostics", direct)
@@ -181,7 +181,7 @@ class WorkflowContractTests(unittest.TestCase):
         self.assertIn("SFTP_JAVA_WARNING_DIAGNOSTICS_DIRECT", text)
         direct = text.split(
             "- name: Run ChatGPT-triggered Java warning attribution", 1
-        )[1].split("- name: Run one RCON read-only operation", 1)[0]
+        )[1].split("- name: Run ChatGPT-triggered combined full server diagnostic", 1)[0]
         self.assertIn("secrets.MC_SFTP_PASSWORD", direct)
         self.assertIn("steps.sftp_host_key_pin.outputs.sha256", direct)
         self.assertIn("--tool server.java_warning_diagnostics", direct)
