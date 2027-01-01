@@ -1,0 +1,67 @@
+"""Tests for the manual read-only server entry point."""
+
+from __future__ import annotations
+
+import contextlib
+import io
+import os
+import unittest
+from unittest.mock import patch
+
+from starsboxpvp import readonly_server
+
+
+class ReadOnlyServerConfigTests(unittest.TestCase):
+    def test_required_env_rejects_missing_and_trims_values(self):
+        with patch.dict(os.environ, {}, clear=True):
+            with self.assertRaisesRegex(ValueError, "MC_SFTP_HOST"):
+                readonly_server._required("MC_SFTP_HOST")
+        with patch.dict(os.environ, {"MC_SFTP_HOST": " host.example "}, clear=True):
+            self.assertEqual(readonly_server._required("MC_SFTP_HOST"), "host.example")
+
+    def test_port_validation(self):
+        with patch.dict(os.environ, {"PORT": "25575"}, clear=True):
+            self.assertEqual(readonly_server._port("PORT"), 25575)
+        for value in ("zero", "0", "65536", "-1"):
+            with patch.dict(os.environ, {"PORT": value}, clear=True):
+                with self.assertRaisesRegex(ValueError, "PORT"):
+                    readonly_server._port("PORT")
+
+    def test_rcon_tool_requires_configuration_before_connecting(self):
+        with patch.dict(os.environ, {}, clear=True):
+            with self.assertRaisesRegex(ValueError, "MC_RCON_HOST"):
+                readonly_server.run_tool("server.players")
+
+    def test_sftp_tool_requires_host_identity_and_credentials_before_connecting(self):
+        env = {"MC_SFTP_HOST": "example.invalid", "MC_SFTP_PORT": "2222"}
+        with patch.dict(os.environ, env, clear=True):
+            with self.assertRaisesRegex(ValueError, "MC_SFTP_USERNAME"):
+                readonly_server.run_tool("server.latest_log_diagnostics")
+
+    def test_cli_requires_path_only_for_file_read(self):
+        with self.assertRaises(SystemExit):
+            readonly_server.main(["--tool", "server.read_file"])
+        with self.assertRaises(SystemExit):
+            readonly_server.main(["--tool", "server.tps", "--path", "server.properties"])
+
+    def test_cli_emits_json_result(self):
+        output = io.StringIO()
+        with patch.object(readonly_server, "run_tool", return_value={"mode": "read-only"}):
+            with contextlib.redirect_stdout(output):
+                result = readonly_server.main(["--tool", "server.tps"])
+        self.assertEqual(result, 0)
+        self.assertIn('"ok": true', output.getvalue())
+        self.assertIn('"mode": "read-only"', output.getvalue())
+
+    def test_cli_suppresses_sensitive_exception_details(self):
+        output = io.StringIO()
+        with patch.object(readonly_server, "run_tool", side_effect=RuntimeError("password=do-not-print")):
+            with contextlib.redirect_stderr(output):
+                result = readonly_server.main(["--tool", "server.tps"])
+        self.assertEqual(result, 2)
+        self.assertIn("RuntimeError", output.getvalue())
+        self.assertNotIn("do-not-print", output.getvalue())
+
+
+if __name__ == "__main__":
+    unittest.main()
