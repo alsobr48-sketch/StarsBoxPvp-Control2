@@ -38,6 +38,11 @@ class ReadOnlyServerConfigTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "MC_SFTP_USERNAME"):
                 readonly_server.run_tool("server.latest_log_diagnostics")
 
+    def test_ai_question_requires_gemini_key_before_server_connections(self):
+        with patch.dict(os.environ, {}, clear=True):
+            with self.assertRaisesRegex(ValueError, "GEMINI_API_KEY"):
+                readonly_server.run_question("What is the server TPS?")
+
     def test_cli_requires_path_only_for_file_read(self):
         with self.assertRaises(SystemExit):
             readonly_server.main(["--tool", "server.read_file"])
