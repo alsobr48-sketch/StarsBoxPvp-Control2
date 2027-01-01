@@ -37,7 +37,7 @@ def _port(name: str) -> int:
 
 
 def run_tool(tool: str, path: str | None = None) -> dict[str, object]:
-    rcon_tools = {"server.players", "server.tps", "server.version", "server.plugins"}
+    rcon_tools = {"server.players", "server.tps", "server.version", "server.plugins", "server.diagnostics"}
     sftp_tools = {"server.latest_log_diagnostics", "server.plugin_files", "server.read_file"}
     rcon = None
     sftp_transport = None
@@ -151,7 +151,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Run one read-only StarsBoxPvp tool or ask Gemini.")
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--tool", choices=[
-        "server.players", "server.tps", "server.version", "server.plugins",
+        "server.players", "server.tps", "server.version", "server.plugins", "server.diagnostics",
         "server.latest_log_diagnostics", "server.plugin_files", "server.read_file",
     ])
     mode.add_argument("--ask", default=None, help="Natural-language question for the read-only Gemini agent.")
