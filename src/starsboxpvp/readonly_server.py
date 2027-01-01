@@ -115,6 +115,38 @@ def run_question(question: str) -> dict[str, object]:
             sftp_transport.close()
 
 
+def run_gemini_health_check() -> dict[str, object]:
+    """Verify Gemini API access and function-calling without connecting to MCServerHost."""
+    if not (os.environ.get("GEMINI_API_KEY", "").strip()
+            or os.environ.get("GEMINI_API_KEY_FILE", "").strip()):
+        raise ValueError("GEMINI_API_KEY or GEMINI_API_KEY_FILE must be configured.")
+    router = ReadOnlyToolRouter(gate=SafetyGate())
+    agent = GeminiReadOnlyAgent(router)
+    result = agent.ask(
+        "For this connectivity test, call get_server_status exactly once. "
+        "Then report that the Gemini API and read-only function-calling test completed. "
+        "Do not attempt to access a Minecraft server."
+    )
+    successful_calls = [
+        call for call in result.get("tool_calls", [])
+        if call.get("function") == "get_server_status" and call.get("ok") is True
+    ]
+    if not successful_calls:
+        raise GeminiToolError(
+            "Gemini API responded but the read-only function-calling test did not complete."
+        )
+    return {
+        "provider": result.get("provider"),
+        "model": result.get("model"),
+        "mode": result.get("mode"),
+        "api_reachable": True,
+        "function_calling_verified": True,
+        "server_connections_used": False,
+        "tool_calls": result.get("tool_calls", []),
+        "answer": result.get("answer", ""),
+    }
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Run one read-only StarsBoxPvp tool or ask Gemini.")
     mode = parser.add_mutually_exclusive_group(required=True)
@@ -123,6 +155,8 @@ def main(argv: list[str] | None = None) -> int:
         "server.latest_log_diagnostics", "server.plugin_files", "server.read_file",
     ])
     mode.add_argument("--ask", default=None, help="Natural-language question for the read-only Gemini agent.")
+    mode.add_argument("--gemini-health-check", action="store_true",
+                      help="Verify Gemini API and read-only function calling without server access.")
     parser.add_argument("--path", default=None, help="Required only for server.read_file.")
     args = parser.parse_args(argv)
     if args.ask is not None and args.path is not None:
@@ -132,7 +166,12 @@ def main(argv: list[str] | None = None) -> int:
     if args.tool is not None and args.tool != "server.read_file" and args.path is not None:
         parser.error("--path is accepted only with server.read_file")
     try:
-        result = run_question(args.ask) if args.ask is not None else run_tool(args.tool, args.path)
+        if args.gemini_health_check:
+            result = run_gemini_health_check()
+        elif args.ask is not None:
+            result = run_question(args.ask)
+        else:
+            result = run_tool(args.tool, args.path)
     except Exception as exc:
         # GeminiToolError messages are deliberately sanitized in gemini_tools.py:
         # they contain only safe status/category details, never response bodies
