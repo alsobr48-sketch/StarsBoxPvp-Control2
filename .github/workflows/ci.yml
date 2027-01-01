@@ -39,7 +39,7 @@ jobs:
 
           repo = os.environ["GITHUB_REPOSITORY"]
           ref = os.environ["SOURCE_REF"]
-          token = os.environ["GH_TOKEN"]
+          api_credential = os.environ["GH_TOKEN"]
           api = f"https://api.github.com/repos/{repo}"
 
           def get(path):
@@ -47,7 +47,7 @@ jobs:
                   api + path,
                   headers={
                       "Accept": "application/vnd.github+json",
-                      "Authorization": f"Bearer {token}",
+                      "Authorization": f"Bearer {api_credential}",
                       "X-GitHub-Api-Version": "2022-11-28",
                   },
               )
