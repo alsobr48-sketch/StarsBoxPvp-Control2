@@ -70,6 +70,19 @@ class JavaWarningDiagnosticsTests(unittest.TestCase):
         self.assertEqual(result["findings"][0]["matched_installed_plugins"], [])
         self.assertEqual(result["findings"][0]["patterns"], ["generic_java_warning"])
 
+    def test_plain_java_class_reference_is_separated_from_an_exception(self):
+        reader = FakeSftpReader(
+            "[Server thread/WARN]: ViaVersion references java.lang.String\n",
+            [SftpEntry("ViaVersion.jar", 10, False)],
+        )
+        result = diagnose_java_warnings(reader)
+        self.assertEqual(result["java_warning_count"], 0)
+        self.assertEqual(result["java_type_reference_count"], 1)
+        reference = result["java_type_references"][0]
+        self.assertEqual(reference["line"], 1)
+        self.assertIn("ViaVersion", reference["matched_installed_plugins"])
+        self.assertEqual(reference["java_class_references"], ["java.lang.String"])
+
     def test_oversized_log_is_rejected(self):
         reader = FakeSftpReader("x" * (2 * 1024 * 1024 + 1), [])
         result = diagnose_java_warnings(reader)
