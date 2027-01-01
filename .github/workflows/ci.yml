@@ -26,9 +26,9 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
-          # GitHub's synthetic PR merge ref is currently unavailable in this
-          # SHA-256 repository. Test the exact PR head commit instead.
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          # Use the branch ref: checkout@v4 treats 64-character SHA-256 IDs
+          # as branch names, so passing a commit ID here cannot be fetched.
+          ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
 
       - name: Set up Python
         uses: actions/setup-python@v5
