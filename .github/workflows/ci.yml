@@ -25,7 +25,7 @@ jobs:
     steps:
       - name: Download repository files through GitHub API (SHA-256 compatible)
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: "${{ github.token }}"
           SOURCE_REF: ${{ github.head_ref || github.ref_name }}
         run: |
           set -euo pipefail
