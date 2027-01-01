@@ -12,7 +12,8 @@
 | `MC_SFTP_HOST_KEY_SHA256` | بصمة SSH موثوقة بصيغة `SHA256:...`؛ لا تخمّنها ولا تقبل بصمة غير متحققة |
 | `MC_RCON_HOST` | مضيف RCON من اللوحة |
 | `MC_RCON_PORT` | منفذ RCON من اللوحة |
-| `ENABLE_SCHEDULED_CHECKS` | اختياري؛ لا تضبطه إلى `true` إلا إذا أردت تفعيل فحوص TCP المجدولة |\n| `GEMINI_MODEL` | اختياري؛ معرّف نموذج Gemini، والافتراضي `gemini-2.5-flash` |
+| `ENABLE_SCHEDULED_CHECKS` | اختياري؛ لا تضبطه إلى `true` إلا إذا أردت تفعيل فحوص TCP المجدولة |
+| `GEMINI_MODEL` | اختياري؛ معرّف نموذج Gemini، والافتراضي `gemini-2.5-flash` |
 
 ## Secrets (سرية)
 
@@ -21,7 +22,8 @@
 | الاسم | الاستخدام |
 |---|---|
 | `MC_SFTP_PASSWORD` | كلمة مرور حساب SFTP لأدوات `server.latest_log_diagnostics` و`server.plugin_files` و`server.read_file` |
-| `MC_RCON_PASSWORD` | كلمة مرور RCON لأدوات `server.players` و`server.tps` و`server.version` و`server.plugins` وكذلك وضع Gemini إذا أردت إتاحة RCON له |\n| `GEMINI_API_KEY` | مفتاح Google AI Studio لوضع `ai.ask` فقط |
+| `MC_RCON_PASSWORD` | كلمة مرور RCON لأدوات `server.players` و`server.tps` و`server.version` و`server.plugins` وكذلك وضع Gemini إذا أردت إتاحة RCON له |
+| `GEMINI_API_KEY` | مفتاح Google AI Studio لوضع `ai.ask` فقط |
 
 أضفها من Settings ← Secrets and variables ← Actions ← Secrets. لا تضعها في Variables أو ملفات المستودع أو المحادثة. لا تُنشأ تلقائيًا.
 
@@ -31,7 +33,8 @@
 2. لأدوات SFTP، احصل على بصمة SSH من قناة موثوقة، وتأكد منها قبل إضافتها.
 3. أضف Secret الخاص بالخدمة المختارة فقط.
 4. افتح Actions ← `StarsBoxPvp — Manual read-only server tools` ← Run workflow.
-5. اختر أداة واحدة. استخدم `server.read_file` فقط لمسار نسبي ضمن allowlist.\n6. لاختيار `ai.ask`، أضف `GEMINI_API_KEY` وأسرار/Variables خدمة واحدة على الأقل (RCON أو SFTP)، ثم اكتب سؤالك.
+5. اختر أداة واحدة. استخدم `server.read_file` فقط لمسار نسبي ضمن allowlist.
+6. لاختيار `ai.ask`، أضف `GEMINI_API_KEY` وأسرار/Variables خدمة واحدة على الأقل (RCON أو SFTP)، ثم اكتب سؤالك.
 
 ## متغيرات داخلية
 
