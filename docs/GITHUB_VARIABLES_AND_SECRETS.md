@@ -35,6 +35,7 @@
 4. افتح Actions ← `StarsBoxPvp — Manual read-only server tools` ← Run workflow.
 5. اختر أداة واحدة. استخدم `server.read_file` فقط لمسار نسبي ضمن allowlist.
 6. لاختيار `ai.ask`، أضف `GEMINI_API_KEY` وأسرار/Variables خدمة واحدة على الأقل (RCON أو SFTP)، ثم اكتب سؤالك.
+7. يوجد أيضًا push-trigger مخصص عند تحديث `.github/trigger-gemini-readonly.txt`؛ محتوى `GEMINI_HEALTH_CHECK` يشغّل اختبار Gemini API واستدعاء `server.status` دون الاتصال بالسيرفر. أي نص آخر في الملف يُعامل كسؤال قراءة فقط إلى Gemini.
 
 ## متغيرات داخلية
 
@@ -48,3 +49,5 @@
 - `server.read_file` يقبل مسارًا مسموحًا فقط، بحد إخراج 64 KiB، مع تنقيح أنماط الأسرار.
 - لا ترفع المهمة ملفات أو artifacts، لكن نتيجة التشغيل تظهر في سجل GitHub Actions؛ لا تختَر ملفات تحوي بيانات حساسة غير لازمة.
 - وضع `ai.ask` يستخدم Gemini Function Calling، لكن الوظائف المعلنة تتضمن القراءة فقط وتُمرّر عبر `ReadOnlyToolRouter` و`SafetyGate`. لا توجد دوال كتابة أو shell.
+- أداة `server.players` تعيد عدد اللاعبين فقط وتحجب الأسماء لأن سجل Actions في هذا المستودع ليس قناة خاصة.
+- خادم MCServerHost المجاني قد ينام بعد خلوه من اللاعبين؛ RCON لا يوقظه. شغّل السيرفر قبل طلب فحص حي.
