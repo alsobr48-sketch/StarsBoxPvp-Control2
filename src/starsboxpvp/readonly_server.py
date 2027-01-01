@@ -10,12 +10,12 @@ import json
 import os
 import sys
 
-from .rcon_client import RconClient
+from .rcon_client import RconClient, RconError
 from .security_gate import SafetyGate
 from .sftp_client import SftpReader
 from .sftp_paramiko import ParamikoSftpTransport
 from .tool_orchestrator import ReadOnlyToolRouter
-from .gemini_tools import GeminiReadOnlyAgent
+from .gemini_tools import GeminiReadOnlyAgent, GeminiToolError
 
 
 def _required(name: str) -> str:
@@ -138,7 +138,9 @@ def main(argv: list[str] | None = None) -> int:
         # they contain only safe status/category details, never response bodies
         # or credentials. Other exception text remains suppressed.
         error = {"ok": False, "error_type": type(exc).__name__}
-        if isinstance(exc, __import__("starsboxpvp.gemini_tools", fromlist=["GeminiToolError"]).GeminiToolError):
+        # RconError messages are explicitly credential-free; GeminiToolError
+        # messages expose only sanitized HTTP/status categories, never bodies.
+        if isinstance(exc, (RconError, GeminiToolError)):
             error["error"] = str(exc)
         print(json.dumps(error, ensure_ascii=False), file=sys.stderr)
         return 2
