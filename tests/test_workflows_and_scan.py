@@ -95,11 +95,18 @@ class WorkflowContractTests(unittest.TestCase):
         rcon_step = text.split("- name: Run one RCON read-only operation", 1)[1].split(
             "- name: Run one SFTP read-only operation", 1
         )[0]
-        sftp_step = text.split("- name: Run one SFTP read-only operation", 1)[1]
+        sftp_step = text.split("- name: Run one SFTP read-only operation", 1)[1].split(
+            "- name: Run Gemini read-only assistant", 1
+        )[0]
+        gemini_step = text.split("- name: Run Gemini read-only assistant", 1)[1]
         self.assertIn("secrets.MC_RCON_PASSWORD", rcon_step)
         self.assertNotIn("secrets.MC_SFTP_PASSWORD", rcon_step)
         self.assertIn("secrets.MC_SFTP_PASSWORD", sftp_step)
         self.assertNotIn("secrets.MC_RCON_PASSWORD", sftp_step)
+        self.assertIn("inputs.tool == 'ai.ask'", gemini_step)
+        self.assertIn("secrets.GEMINI_API_KEY", gemini_step)
+        self.assertIn("secrets.MC_RCON_PASSWORD", gemini_step)
+        self.assertIn("secrets.MC_SFTP_PASSWORD", gemini_step)
 
     def test_yaml_workflows_parse_when_pyyaml_available(self):
         try:
