@@ -21,6 +21,7 @@ _EXCEPTION_RE = re.compile(
     r"(?<![A-Za-z0-9_$])((?:[A-Za-z_$][A-Za-z0-9_$]*\.)*[A-Za-z_$][A-Za-z0-9_$]*(?:Exception|Error|Throwable))(?=[:\s]|$)",
     re.IGNORECASE,
 )
+_JAVA_CLASS_RE = re.compile(r"\\bjava\\.(?:lang|util)\\.[A-Za-z_$][A-Za-z0-9_.$]*")
 _EVENT_RE = re.compile(r"Could not pass event ([A-Za-z0-9_.$]+) to ", re.IGNORECASE)
 _TASK_RE = re.compile(r"Task #\d+ for ([A-Za-z0-9_.-]+) v", re.IGNORECASE)
 _PLUGIN_FAILURE_RE = re.compile(
@@ -81,6 +82,14 @@ def _attribute_context(
         if len(exception_types) >= 5:
             break
 
+    java_class_references: list[str] = []
+    for match in _JAVA_CLASS_RE.finditer(joined):
+        value = match.group(0)
+        if value not in java_class_references:
+            java_class_references.append(value)
+        if len(java_class_references) >= 8:
+            break
+
     stack_frames: list[str] = []
     for line in context:
         frame = _FRAME_RE.match(line)
@@ -104,6 +113,14 @@ def _attribute_context(
         patterns.append("plugin_enable_failure")
     if "caused by:" in lowered:
         patterns.append("has_caused_by_section")
+    current_line = lines[line_number - 1] if 1 <= line_number <= len(lines) else ""
+    if (
+        not patterns
+        and java_class_references
+        and not _EXCEPTION_RE.search(current_line)
+        and "caused by:" not in current_line.casefold()
+    ):
+        patterns.append("java_type_reference")
     if not patterns:
         patterns.append("generic_java_warning")
 
@@ -113,6 +130,7 @@ def _attribute_context(
         "matched_installed_plugins": matched_plugins,
         "event_class": event_type,
         "exception_types": exception_types,
+        "java_class_references": java_class_references,
         "top_stack_frames": stack_frames,
         "stack_frame_count": len(stack_frames),
     }
@@ -146,6 +164,23 @@ def diagnose_java_warnings(sftp: SftpReader) -> dict[str, Any]:
         item["occurrences"] = finding.get("count", 1)
         selected.append(item)
 
+    type_references: list[dict[str, Any]] = []
+    for number, line in enumerate(lines, start=1):
+        level_match = re.search(r"\\b(ERROR|SEVERE|WARN(?:ING)?|WARNING)\\b", line, re.IGNORECASE)
+        if not level_match or not _JAVA_CLASS_RE.search(line):
+            continue
+        if _EXCEPTION_RE.search(line) or "caused by:" in line.casefold():
+            continue
+        context = _attribute_context(lines, number, installed)
+        type_references.append({
+            "line": number,
+            "severity": "ERROR" if level_match.group(1).upper() in {"ERROR", "SEVERE"} else "WARN",
+            "matched_installed_plugins": context["matched_installed_plugins"],
+            "java_class_references": context["java_class_references"],
+        })
+        if len(type_references) >= 8:
+            break
+
     return {
         "status": "ok",
         "installed_plugin_count": len(installed),
@@ -156,6 +191,8 @@ def diagnose_java_warnings(sftp: SftpReader) -> dict[str, Any]:
         "java_error_count": sum(
             item.get("occurrences", 1) for item in selected if item.get("severity") == "ERROR"
         ),
+        "java_type_reference_count": len(type_references),
+        "java_type_references": type_references,
         "findings": selected,
         "privacy": "Only installed plugin names, known warning patterns, Java class/method identifiers and line numbers are returned. Original messages and player/network identifiers are withheld.",
     }
