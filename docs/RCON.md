@@ -10,7 +10,7 @@
 - الإصدار: **Paper 1.21.11-133** / Minecraft 1.21.11.
 - الإضافات المحمّلة: **14**.
 
-مصدر النتيجة: [GitHub Actions run #53179539209](https://github.com/alsobr48-sketch/StarsBoxPvp-Control2/actions/runs/53179539209).
+مصدر النتيجة الأولى: [GitHub Actions run #53179539209](https://github.com/alsobr48-sketch/StarsBoxPvp-Control2/actions/runs/53179539209). وأُعيد التحقق عبر مسار ChatGPT المباشر دون Gemini في [run #53182768810](https://github.com/alsobr48-sketch/StarsBoxPvp-Control2/actions/runs/53182768810)، وأعاد إصدار Paper الكامل بعد معالجة رد الانتظار المؤقت.
 كما اختُبر Gemini Function Calling منفصلًا ونجح على `gemini-3.8-flash`.
 
 الأداة المجمّعة `server.diagnostics` تستدعي أربعة أوامر ثابتة فقط: `list`, `tps`, `version`, `plugins`.
@@ -51,7 +51,7 @@ Source RCON (بنفس بروتوكول Minecraft): كل حزمة
 
 ## الاستخدام عبر Workflow القراءة الحية وطلب ChatGPT
 
-يمكن لـChatGPT بدء فحص قراءة فقط بتعديل `.github/trigger-gemini-readonly.txt`، وهو يطلق Workflow تلقائيًا. لا يعمل هذا عندما يكون سيرفر MCServerHost في وضع النوم؛ يجب إيقاظه من لوحة الاستضافة أو بالدخول إليه كلاعب.
+يمكن لـChatGPT بدء فحص RCON مباشر دون Gemini بتعديل `.github/trigger-gemini-readonly.txt` وجعل أول سطر `RCON_DIAGNOSTICS_DIRECT`؛ يشغّل ذلك `server.diagnostics` مباشرة. كما يبقى وضع Gemini الطبيعي متاحًا عند إرسال سؤال عادي. لا يعمل أي منهما عندما يكون السيرفر في وضع النوم؛ يجب إيقاظه من لوحة الاستضافة أو بالدخول إليه كلاعب.
 
 ## الاستخدام عبر Workflow القراءة الحية اليدوي
 
@@ -72,7 +72,7 @@ PYTHONPATH=src python3 -m starsboxpvp.rcon_client --command list
 
 قواعد: كلمة المرور Secret منعزلة وقوية، لا تُطبع في السجلات ولا في `repr` الكائن،
 والأخطاء عامة (تفشل المصادقة بجملة موحدة دون تسريب السبب الداخلي).
-ملاحظة بنيوية: RCON الأصلي نص واضح على TCP؛ يُستخدم حاليًا عبر اتصال TCP الذي توفره الاستضافة فقط، ويجب أن يبقى محدودًا بأقل صلاحيات
+ملاحظة بنيوية: RCON الأصلي نص واضح على TCP؛ يظل استخدامه محصورًا في اتصال الاستضافة الموثوق وقائمة القراءة المحددة، ولا تُرسل عبره بيانات أو أوامر إضافية
 توفرها الاستضافة، وبكلمة مرور مخصصة قابلة للتدوير.
 
 ## الاختبارات
