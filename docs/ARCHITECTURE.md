@@ -65,7 +65,8 @@ GitHub هو منصة التحكم والإصدارات، والمستودع يح
 | `connectivity.py` | فحص TCP وتصنيف الفشل وقياس الزمن وإخفاء قيم الاتصال | TCP فقط (منافذ) |
 | `monitor.py` | CLI المراقبة اليدوي/المجدول + سجل محدود + كبت التنبيهات + ملخص GitHub | عبر connectivity فقط |
 | `diagnostics.py` | تصنيف سجلات Minecraft إلى Findings منظمة بأدلة وخطورة وحلول وتحقق | لا |
-| `ai_agent.py` | إرسال Findings محلية محدودة إلى Gemini لإنتاج توصيات استشارية متحققة الأدلة | Google API فقط؛ لا اتصال بالسيرفر ولا أدوات تنفيذ |\n| `tool_orchestrator.py` | موجّه أدوات ثابت للقراءة فقط: status/players/TPS/version/plugins/diagnostics/plugin jars/ملفات مسموحة؛ يفرض SafetyGate والتنقيح وحدود المخرجات | عبر العملاء المحقون فقط؛ لا ينشئ اتصالًا بنفسه |
+| `ai_agent.py` | إرسال Findings محلية محدودة إلى Gemini لإنتاج توصيات استشارية متحققة الأدلة | Google API فقط؛ لا اتصال بالسيرفر ولا أدوات تنفيذ |
+| `gemini_tools.py` | Gemini Function Calling محكوم بقائمة دوال قراءة فقط؛ يتحقق من كل نداء عبر ReadOnlyToolRouter ويحد عدد الجولات | Google API فقط؛ لا shell ولا كتابة ولا APPLY |\n| `tool_orchestrator.py` | موجّه أدوات ثابت للقراءة فقط: status/players/TPS/version/plugins/diagnostics/plugin jars/ملفات مسموحة؛ يفرض SafetyGate والتنقيح وحدود المخرجات | عبر العملاء المحقون فقط؛ لا ينشئ اتصالًا بنفسه |
 | `readonly_server.py` | مدخل Workflow يدوي يهيئ عميلًا واحدًا مطلوبًا من Secrets/Variables ويشغّل أداة قراءة واحدة ثم يغلق الاتصال | SFTP أو RCON عند التشغيل اليدوي فقط |
 | `security_gate.py` | بوابة READ/STAGE/APPLY؛ APPLY مقفل ولا يُفتح من البيئة | لا |
 | `path_policy.py` | سياسة مسارات نسبية بقائمة سماح ومنع Path Traversal | لا |
