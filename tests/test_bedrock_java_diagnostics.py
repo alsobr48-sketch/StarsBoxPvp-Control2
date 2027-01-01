@@ -57,10 +57,10 @@ token: "FLOODGATE_SECRET_456"
             "for PrivatePlayer at 203.0.113.77\n"
             "java.lang.IllegalStateException: PrivatePlayer failed at 203.0.113.77 "
             "token=LOG_SECRET_789\n"
-            "\\tat com.example.starsbox.Listener.handle(Listener.java:55)\n"
-            "\\tat org.bukkit.plugin.SimplePluginManager.callEvent(SimplePluginManager.java:1)\n"
+            "\tat com.example.starsbox.Listener.handle(Listener.java:55)\n"
+            "\tat org.bukkit.plugin.SimplePluginManager.callEvent(SimplePluginManager.java:1)\n"
             "Caused by: java.net.ConnectException: remote 203.0.113.77\n"
-            "\\tat com.example.starsbox.Client.connect(Client.java:88)\n"
+            "\tat com.example.starsbox.Client.connect(Client.java:88)\n"
         )
         self.reader = FakeSftpReader(
             files={
