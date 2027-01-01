@@ -27,6 +27,13 @@
 
 أضفها من Settings ← Secrets and variables ← Actions ← Secrets. لا تضعها في Variables أو ملفات المستودع أو المحادثة. لا تُنشأ قيمة السر تلقائيًا؛ عند تشغيل `ai.ask` ينشئ Workflow ملفًا مؤقتًا في `$RUNNER_TEMP/gemini_api_key.txt` بصلاحية `600`، يقرأه البرنامج ثم يحذفه عند انتهاء الخطوة.
 
+## نتيجة فحص SFTP الأخير
+
+المحاولة المباشرة [run #53184949477](https://github.com/alsobr48-sketch/StarsBoxPvp-Control2/actions/runs/53184949477)
+لم تصل إلى خادم SSH لأن الحقول الخمسة التالية كانت فارغة على GitHub Runner:
+`MC_SFTP_HOST`, `MC_SFTP_PORT`, `MC_SFTP_USERNAME`, `MC_SFTP_HOST_KEY_SHA256`,
+وSecret `MC_SFTP_PASSWORD`. يجب تعبئتها من بيانات MCServerHost الفعلية؛ لا تُرسل أي سر في المحادثة.
+
 ## طريقة تشغيل القراءة الحية
 
 1. أضف Variables الخاصة بالخدمة التي تريد استخدامها فقط.
