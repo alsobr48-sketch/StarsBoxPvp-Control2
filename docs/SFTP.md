@@ -4,12 +4,12 @@
 
 طبقة SFTP مكتملة ومختبَرة محليًا بثلاث طرق: Transport وهمي في الذاكرة،
 وخادم Paramiko SSH/SFTP حقيقي على loopback داخل الاختبارات.
-**لم يتم حتى الآن إثبات اتصال SFTP حي أو تسجيل دخول إلى MCServerHost.** Workflow القراءة (`readonly-server-manual.yml`) يحتوي مسار SFTP ويستطيع استدعاء هذه الطبقة عند ضبط Variables وSecret وبصمة SSH الموثوقة؛ لكنه لم يُختبر على حساب الإنتاج بعد. نجاح RCON الحي لا يعني أن SFTP متصل.
+**لم ينجح اتصال SFTP الحي بعد.** جرت محاولة فعلية عبر [GitHub Actions run #53184949477](https://github.com/alsobr48-sketch/StarsBoxPvp-Control2/actions/runs/53184949477)، لكن GitHub Runner قدّم قيمًا فارغة لجميع متطلبات SFTP: `MC_SFTP_HOST`, `MC_SFTP_PORT`, `MC_SFTP_USERNAME`, `MC_SFTP_HOST_KEY_SHA256`, `MC_SFTP_PASSWORD`. لذلك فشل الفحص المسبق قبل فتح اتصال SSH، ولم تتم مصادقة أو قراءة ملف. نجاح RCON الحي لا يعني أن SFTP متصل.
 
 ## تشغيل فحص SFTP المباشر من ChatGPT
 
-بعد ضبط المتغيرات `MC_SFTP_HOST`, `MC_SFTP_PORT`, `MC_SFTP_USERNAME`, `MC_SFTP_HOST_KEY_SHA256`
-والسر `MC_SFTP_PASSWORD`، يستطيع ChatGPT طلب فحص مباشر من خلال أول سطر
+بعد إضافة المتغيرات `MC_SFTP_HOST`, `MC_SFTP_PORT`, `MC_SFTP_USERNAME`, `MC_SFTP_HOST_KEY_SHA256`
+والسر `MC_SFTP_PASSWORD` إلى GitHub Actions، يستطيع ChatGPT إعادة طلب فحص مباشر من خلال أول سطر
 `SFTP_LOG_DIAGNOSTICS_DIRECT` في `.github/trigger-gemini-readonly.txt`.
 يشغّل GitHub Actions قراءة `logs/latest.log` فقط عبر SFTP مع تثبيت بصمة المضيف،
 ثم يعيد التصنيفات والأعداد دون إظهار أسطر السجل الأصلية؛ قد تحتوي الأسطر أسماء لاعبين أو عناوين IP.
