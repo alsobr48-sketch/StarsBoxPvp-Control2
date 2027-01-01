@@ -144,7 +144,7 @@ def _exception_context(log_text: str) -> list[dict[str, Any]]:
     for index, line in enumerate(lines):
         match = _EXCEPTION_RE.search(line)
         if not match:
-            if not re.search(r"\\b(?:Exception|Caused by:)\\b", line, re.IGNORECASE):
+            if not re.search(r"\b(?:Exception|Caused by:)\b", line, re.IGNORECASE):
                 continue
             exception_type = "unclassified_exception"
         else:
