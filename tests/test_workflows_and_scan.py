@@ -101,6 +101,7 @@ class WorkflowContractTests(unittest.TestCase):
         self.assertIn("server.read_file", text)
         self.assertIn("server.diagnostics", text)
         self.assertIn("server.full_diagnostics", text)
+        self.assertIn("server.plugin_inventory", text)
         self.assertNotIn("shell.exec", text)
         self.assertNotIn("server.stop", text)
         job_env = text.split("    steps:", 1)[0]
@@ -115,6 +116,7 @@ class WorkflowContractTests(unittest.TestCase):
         self.assertIn("secrets.MC_RCON_PASSWORD", rcon_step)
         self.assertNotIn("secrets.MC_SFTP_PASSWORD", rcon_step)
         self.assertIn("secrets.MC_SFTP_PASSWORD", sftp_step)
+        self.assertIn("server.plugin_inventory", sftp_step)
         self.assertNotIn("secrets.MC_RCON_PASSWORD", sftp_step)
         self.assertIn("inputs.tool == 'ai.ask'", gemini_step)
         self.assertIn("secrets.GEMINI_API_KEY", gemini_step)

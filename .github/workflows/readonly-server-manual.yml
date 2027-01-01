@@ -23,6 +23,7 @@ on:
           - server.bedrock_java_diagnostics
           - server.java_warning_diagnostics
           - server.plugin_files
+          - server.plugin_inventory
           - server.read_file
           - ai.ask
       path:
@@ -189,7 +190,7 @@ jobs:
           set -euo pipefail
           python -m starsboxpvp.readonly_server --tool "${{ github.event.inputs.tool }}"
       - name: Run one SFTP read-only operation
-        if: github.event.inputs.tool == 'server.latest_log_diagnostics' || github.event.inputs.tool == 'server.bedrock_java_diagnostics' || github.event.inputs.tool == 'server.java_warning_diagnostics' || github.event.inputs.tool == 'server.plugin_files' || github.event.inputs.tool == 'server.read_file'
+        if: github.event.inputs.tool == 'server.latest_log_diagnostics' || github.event.inputs.tool == 'server.bedrock_java_diagnostics' || github.event.inputs.tool == 'server.java_warning_diagnostics' || github.event.inputs.tool == 'server.plugin_files' || github.event.inputs.tool == 'server.plugin_inventory' || github.event.inputs.tool == 'server.read_file'
         env:
           MC_SFTP_HOST: ${{ vars.MC_SFTP_HOST }}
           MC_SFTP_PORT: ${{ vars.MC_SFTP_PORT }}
