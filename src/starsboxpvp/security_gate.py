@@ -172,6 +172,10 @@ class SafetyGate:
             # a stored gate approval alone never substitutes for the
             # per-operation manual approval.
             approval = request.manual_approval_id
+            if self._manual_approval_id is None:
+                reasons.append(
+                    "APPLY requires a trusted gate-level approval id configured in code"
+                )
             if not approval or not _APPROVAL_PATTERN.match(approval):
                 reasons.append("APPLY requires a valid manual approval id (APR-...) for this operation")
             elif self._manual_approval_id is not None and not hmac.compare_digest(
