@@ -7,8 +7,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import re
+import time
 from pathlib import PurePosixPath
-from typing import Any
+from typing import Any, Callable
 
 from .diagnostics import diagnose_text
 from .security_gate import OperationRequest, PermissionLevel, SafetyGate
@@ -37,11 +38,18 @@ class ToolResult:
 class ReadOnlyToolRouter:
     """Expose a small fixed set of server reads through existing safety layers."""
 
-    def __init__(self, *, gate: SafetyGate, rcon: RconClient | None = None,
-                 sftp: SftpReader | None = None) -> None:
+    def __init__(
+        self,
+        *,
+        gate: SafetyGate,
+        rcon: RconClient | None = None,
+        sftp: SftpReader | None = None,
+        sleep: Callable[[float], None] = time.sleep,
+    ) -> None:
         self._gate = gate
         self._rcon = rcon
         self._sftp = sftp
+        self._sleep = sleep
 
     def available_tools(self) -> tuple[str, ...]:
         available = ["server.status"]
@@ -75,8 +83,22 @@ class ReadOnlyToolRouter:
             # One bounded function call gathers the four fixed READ commands.
             # Player names/identifiers are withheld by server.players.
             results = {}
-            for name in ("server.players", "server.tps", "server.version", "server.plugins"):
+            for name in ("server.players", "server.tps"):
                 results[name.removeprefix("server.")] = self.dispatch(name)["data"]
+
+            # Paper may initially answer /version with
+            # "Checking version, please wait..." while its update check runs.
+            # Retry this read-only query at most twice so direct Actions
+            # diagnostics can return a completed version without a model delay.
+            version_data = self.dispatch("server.version")["data"]
+            for _attempt in range(2):
+                response = str(version_data.get("response", ""))
+                if "checking version, please wait" not in response.lower():
+                    break
+                self._sleep(1.0)
+                version_data = self.dispatch("server.version")["data"]
+            results["version"] = version_data
+            results["plugins"] = self.dispatch("server.plugins")["data"]
             return ToolResult(tool, results).to_dict()
 
         rcon_commands = {
