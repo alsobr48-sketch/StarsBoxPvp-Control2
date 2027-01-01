@@ -77,6 +77,17 @@ class ReadOnlyServerConfigTests(unittest.TestCase):
         self.assertIn('"ok": true', output.getvalue())
         self.assertIn('"mode": "read-only"', output.getvalue())
 
+    def test_cli_shows_safe_rcon_error_details(self):
+        output = io.StringIO()
+        with patch.object(
+            readonly_server, "run_tool",
+            side_effect=readonly_server.RconError("connection to RCON was refused"),
+        ):
+            with contextlib.redirect_stderr(output):
+                result = readonly_server.main(["--tool", "server.tps"])
+        self.assertEqual(result, 2)
+        self.assertIn("connection to RCON was refused", output.getvalue())
+
     def test_cli_suppresses_sensitive_exception_details(self):
         output = io.StringIO()
         with patch.object(readonly_server, "run_tool", side_effect=RuntimeError("password=do-not-print")):
