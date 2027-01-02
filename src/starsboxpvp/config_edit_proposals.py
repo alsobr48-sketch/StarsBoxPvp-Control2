@@ -329,6 +329,39 @@ def build_config_edit_proposal(
     }
 
 
+def rebuild_config_edit_content(
+    proposal: dict[str, Any],
+    original_content: bytes,
+) -> bytes:
+    """Rebuild the exact proposed YAML bytes from a verified proposal and live original.
+
+    The returned bytes are not written. Both source and result hashes are checked
+    so an executor cannot substitute another key, value, path, or source file.
+    """
+    if not isinstance(proposal, dict):
+        raise ConfigEditProposalError("configuration proposal must be an object")
+    try:
+        normalized_path = validate_config_edit_path(proposal["path"])
+        if normalized_path != proposal["path"]:
+            raise ConfigEditProposalError("configuration proposal path is not canonical")
+        key_parts = _validate_key_path(proposal["key_path"])
+        expected_original = proposal["original_sha256"]
+        expected_proposed = proposal["proposed_sha256"]
+        if not isinstance(expected_original, str) or not re.fullmatch(r"[0-9a-f]{64}", expected_original):
+            raise ConfigEditProposalError("configuration proposal original hash is invalid")
+        if not isinstance(expected_proposed, str) or not re.fullmatch(r"[0-9a-f]{64}", expected_proposed):
+            raise ConfigEditProposalError("configuration proposal proposed hash is invalid")
+        if hashlib.sha256(original_content).hexdigest() != expected_original:
+            raise ConfigEditProposalError("live configuration no longer matches the approved original")
+        _original_text, parsed = _load_yaml(original_content)
+        rebuilt, _old_value = _build_new_yaml(parsed, key_parts, proposal["value"])
+    except KeyError:
+        raise ConfigEditProposalError("configuration proposal is incomplete") from None
+    if hashlib.sha256(rebuilt).hexdigest() != expected_proposed:
+        raise ConfigEditProposalError("rebuilt configuration does not match the approved proposal hash")
+    return rebuilt
+
+
 def verify_config_edit_proposal(
     proposal: dict[str, Any],
     typed_digest: str,
