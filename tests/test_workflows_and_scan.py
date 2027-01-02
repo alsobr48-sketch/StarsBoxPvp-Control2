@@ -166,6 +166,7 @@ class WorkflowContractTests(unittest.TestCase):
             "plugins/StarsBoxPvp/config.yml",
             "plugins/Geyser-Spigot/config.yml",
             "plugins/FloodPass/config.yml",
+            "plugins/AuthMe/config.yml",
             "server.properties",
         ):
             self.assertIn(required_path, direct)
