@@ -1,0 +1,233 @@
+name: "StarsBoxPvp — Manually approved SFTP config edit and rollback"
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "Choose whether to apply a reviewed config proposal or restore its single-file backup."
+        required: true
+        type: choice
+        options:
+          - apply
+          - rollback
+      proposal_json:
+        description: "Apply only: paste the complete proposal object returned by server.propose_config_edit."
+        required: false
+        type: string
+      approval_digest:
+        description: "Apply only: exact 64-character approval_digest from the proposal."
+        required: false
+        type: string
+      approval_id:
+        description: "Apply only: exact APR-... approval ID from the proposal."
+        required: false
+        type: string
+      confirm_apply:
+        description: "Apply only: explicitly authorize this exact proposal after reviewing it."
+        required: true
+        default: false
+        type: boolean
+      backup_run_id:
+        description: "Rollback only: GitHub Actions run ID that created the encrypted config-rollback artifact."
+        required: false
+        type: string
+      rollback_approval_id:
+        description: "Rollback only: exact APR-... ID bound to the encrypted backup."
+        required: false
+        type: string
+      confirm_rollback:
+        description: "Rollback only: explicitly authorize restoration of the one file in that artifact."
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: starsboxpvp-sftp-config-transaction
+  cancel-in-progress: false
+
+jobs:
+  config_transaction:
+    name: Prepare, apply, or restore one approved plugin config file
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      PYTHONPATH: src
+
+    steps:
+      - name: Require the default branch
+        env:
+          SELECTED_REF: \${{ github.ref }}
+        run: |
+          set -euo pipefail
+          if [[ "$SELECTED_REF" != "refs/heads/main" ]]; then
+            echo "This SFTP config workflow is restricted to the main branch."
+            exit 1
+          fi
+
+      - name: Record that no server action was requested
+        if: (inputs.mode == 'apply' && inputs.confirm_apply != true) || (inputs.mode == 'rollback' && inputs.confirm_rollback != true)
+        run: |
+          echo "No SFTP connection or server change was made because the matching confirmation was not enabled." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Download repository files through GitHub API
+        if: (inputs.mode == 'apply' && inputs.confirm_apply == true) || (inputs.mode == 'rollback' && inputs.confirm_rollback == true)
+        env:
+          GH_TOKEN: "\${{ github.token }}"
+          SOURCE_REF: \${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import base64, json, os
+          from pathlib import Path, PurePosixPath
+          from urllib.parse import quote
+          from urllib.request import Request, urlopen
+
+          repo = os.environ["GITHUB_REPOSITORY"]
+          ref = os.environ["SOURCE_REF"]
+          credential = os.environ["GH_TOKEN"]
+          api = f"https://api.github.com/repos/{repo}"
+
+          def get(path):
+              request = Request(api + path, headers={
+                  "Accept": "application/vnd.github+json",
+                  "Authorization": f"Bearer {credential}",
+                  "X-GitHub-Api-Version": "2022-11-28",
+              })
+              with urlopen(request, timeout=30) as response:
+                  return json.load(response)
+
+          ref_data = get("/git/ref/heads/" + quote(ref, safe="/"))
+          commit = get("/git/commits/" + ref_data["object"]["sha"])
+          tree = get("/git/trees/" + commit["tree"]["sha"] + "?recursive=1")
+          if tree.get("truncated"):
+              raise SystemExit("Refusing a truncated repository tree")
+          root = Path(os.environ["GITHUB_WORKSPACE"]).resolve()
+          for item in tree["tree"]:
+              if item["type"] != "blob":
+                  continue
+              relative = PurePosixPath(item["path"])
+              if relative.is_absolute() or ".." in relative.parts:
+                  raise SystemExit("Unsafe repository path")
+              destination = (root / Path(*relative.parts)).resolve()
+              if root not in destination.parents:
+                  raise SystemExit("Repository path escapes workspace")
+              blob = get("/git/blobs/" + item["sha"])
+              destination.parent.mkdir(parents=True, exist_ok=True)
+              destination.write_bytes(base64.b64decode(blob["content"]))
+              if item.get("mode") == "100755":
+                  destination.chmod(0o755)
+          print("Repository source loaded.")
+          PY
+
+      - name: Set up Python
+        if: (inputs.mode == 'apply' && inputs.confirm_apply == true) || (inputs.mode == 'rollback' && inputs.confirm_rollback == true)
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Install pinned dependencies
+        if: (inputs.mode == 'apply' && inputs.confirm_apply == true) || (inputs.mode == 'rollback' && inputs.confirm_rollback == true)
+        run: |
+          set -euo pipefail
+          python -m pip install -r requirements-dev.txt
+          python -m pip check
+
+      - name: Load pinned SFTP host-key fingerprint
+        id: sftp_host_key_pin
+        if: (inputs.mode == 'apply' && inputs.confirm_apply == true) || (inputs.mode == 'rollback' && inputs.confirm_rollback == true)
+        run: |
+          set -euo pipefail
+          FINGERPRINT="$(tr -d '\r\n' < config/sftp_host_key_sha256.txt)"
+          if [[ ! "$FINGERPRINT" =~ ^SHA256:[A-Za-z0-9+/]{43}$ ]]; then
+            echo "Pinned SFTP host-key fingerprint is missing or invalid." >&2
+            exit 1
+          fi
+          printf 'sha256=%s\n' "$FINGERPRINT" >> "$GITHUB_OUTPUT"
+
+      - name: Prepare and encrypt the original target file
+        if: inputs.mode == 'apply' && inputs.confirm_apply == true
+        env:
+          MC_SFTP_HOST: \${{ vars.MC_SFTP_HOST }}
+          MC_SFTP_PORT: \${{ vars.MC_SFTP_PORT }}
+          MC_SFTP_USERNAME: \${{ vars.MC_SFTP_USERNAME }}
+          MC_SFTP_HOST_KEY_SHA256: \${{ steps.sftp_host_key_pin.outputs.sha256 }}
+          MC_SFTP_PASSWORD: \${{ secrets.MC_SFTP_PASSWORD }}
+          STARSBOX_BACKUP_ENCRYPTION_KEY: \${{ secrets.STARSBOX_BACKUP_ENCRYPTION_KEY }}
+        run: |
+          set -euo pipefail
+          : "\${MC_SFTP_HOST:?MC_SFTP_HOST variable is required}"
+          : "\${MC_SFTP_PORT:?MC_SFTP_PORT variable is required}"
+          : "\${MC_SFTP_USERNAME:?MC_SFTP_USERNAME variable is required}"
+          : "\${MC_SFTP_PASSWORD:?MC_SFTP_PASSWORD secret is required}"
+          : "\${STARSBOX_BACKUP_ENCRYPTION_KEY:?STARSBOX_BACKUP_ENCRYPTION_KEY secret is required}"
+          python -m starsboxpvp.config_edit_action prepare --output "$RUNNER_TEMP/config-rollback.sbx"
+
+      - name: Upload encrypted single-file rollback artifact before any write
+        id: config_rollback_artifact
+        if: inputs.mode == 'apply' && inputs.confirm_apply == true
+        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
+        with:
+          name: starsboxpvp-config-rollback
+          path: \${{ runner.temp }}/config-rollback.sbx
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+
+      - name: Publish rollback artifact locator
+        if: inputs.mode == 'apply' && inputs.confirm_apply == true
+        run: |
+          set -euo pipefail
+          echo "Encrypted single-file rollback artifact was uploaded before the SFTP write." >> "$GITHUB_STEP_SUMMARY"
+          echo "Workflow run ID for a later rollback: $GITHUB_RUN_ID" >> "$GITHUB_STEP_SUMMARY"
+          echo "Artifact name: starsboxpvp-config-rollback (retained for 7 days)." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Apply the exact reviewed proposal and verify its remote hash
+        if: inputs.mode == 'apply' && inputs.confirm_apply == true
+        env:
+          MC_SFTP_HOST: \${{ vars.MC_SFTP_HOST }}
+          MC_SFTP_PORT: \${{ vars.MC_SFTP_PORT }}
+          MC_SFTP_USERNAME: \${{ vars.MC_SFTP_USERNAME }}
+          MC_SFTP_HOST_KEY_SHA256: \${{ steps.sftp_host_key_pin.outputs.sha256 }}
+          MC_SFTP_PASSWORD: \${{ secrets.MC_SFTP_PASSWORD }}
+          STARSBOX_BACKUP_ENCRYPTION_KEY: \${{ secrets.STARSBOX_BACKUP_ENCRYPTION_KEY }}
+        run: |
+          set -euo pipefail
+          python -m starsboxpvp.config_edit_action apply --backup "$RUNNER_TEMP/config-rollback.sbx"
+
+      - name: Validate backup run ID before retrieving the rollback artifact
+        if: inputs.mode == 'rollback' && inputs.confirm_rollback == true
+        env:
+          BACKUP_RUN_ID: \${{ inputs.backup_run_id }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$BACKUP_RUN_ID" =~ ^[0-9]{1,20}$ ]]; then
+            echo "Enter the numeric workflow run ID that created the backup artifact." >&2
+            exit 2
+          fi
+
+      - name: Download the selected run's encrypted single-file rollback artifact
+        if: inputs.mode == 'rollback' && inputs.confirm_rollback == true
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: starsboxpvp-config-rollback
+          path: \${{ runner.temp }}/config-rollback
+          github-token: \${{ github.token }}
+          repository: \${{ github.repository }}
+          run-id: \${{ inputs.backup_run_id }}
+
+      - name: Restore the original file only if the remote hash is still the applied version
+        if: inputs.mode == 'rollback' && inputs.confirm_rollback == true
+        env:
+          MC_SFTP_HOST: \${{ vars.MC_SFTP_HOST }}
+          MC_SFTP_PORT: \${{ vars.MC_SFTP_PORT }}
+          MC_SFTP_USERNAME: \${{ vars.MC_SFTP_USERNAME }}
+          MC_SFTP_HOST_KEY_SHA256: \${{ steps.sftp_host_key_pin.outputs.sha256 }}
+          MC_SFTP_PASSWORD: \${{ secrets.MC_SFTP_PASSWORD }}
+          STARSBOX_BACKUP_ENCRYPTION_KEY: \${{ secrets.STARSBOX_BACKUP_ENCRYPTION_KEY }}
+        run: |
+          set -euo pipefail
+          python -m starsboxpvp.config_edit_action rollback --backup "$RUNNER_TEMP/config-rollback/config-rollback.sbx"
