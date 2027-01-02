@@ -20,17 +20,17 @@
 | تصنيف فشل الاتصال (DNS/رفض/مهلة/إعداد) + زمن استجابة + سجل محدود + كبت تنبيهات | ✅ |
 | تشخيص سجلات Minecraft مصنّفة (Java/Paper/Plugins/Geyser/Permissions/Config/Connection/Memory) | ✅ على ملفات يزوّدها المشغّل |
 | Gemini Planner المحلي الاستشاري | ✅ منفصل عن الوكيل الحي؛ يرسل نتائج سجل محلي فقط |
-| Gemini Function Calling عبر GitHub Actions | ✅ قراءة حية + اقتراحات إدارية typed؛ التنفيذ عبر Workflow يدوي مستقل |
-| SFTP آمن: قارئ فقط + سياسة مسارات + تثبيت بصمة مضيف + Paramiko | ✅ اتصال MCServerHost حي وقراءة السجل وجرد JARs نجحت |
+| Gemini Function Calling عبر GitHub Actions | ✅ قراءة حية + اقتراحات RCON وSFTP config typed؛ التنفيذ اليدوي لـRCON مستقل، وSFTP ما زال proposal-only |
+| SFTP آمن: قارئ + اقتراح تعديل YAML واحد ببصمات ومراجعة + سياسة مسارات + تثبيت بصمة مضيف + Paramiko | ✅ قراءة حية واقتراحات config؛ الكتابة الفعلية مقفلة |
 | RCON | ✅ قراءة عامة بأربعة أوامر؛ منفذ typed منفصل لأوامر إدارية محددة بعد موافقة يدوية |
 | تقرير موحد RCON + SFTP: صحة Paper والسجل وإصدارات الإضافات | ✅ أداة `server.full_diagnostics` نجحت حيًا وعبر اختبارات CI |
 | نسخ احتياطي: محلي SHA-256 + نسخة Plugins مشفّرة AES-256-GCM + استعادة staging | ✅ نسخة إنتاجية تحققت + أداة استعادة محلية آمنة قيد CI |
 | جرد إضافات: إصدارات/اعتماديات/تعارضات/توافق Paper+Java/هاشات | ✅ محليًا (لا تنزيل أي إضافة) |
 | إدارة إعدادات YAML/JSON/Properties: تحقق/مقارنة/Dry Run/Stage/Rollback | ✅ محليًا (لا تعديل إنتاجي) |
-| بوابة صلاحيات READ ▸ STAGE ▸ APPLY — الافتراضي READ؛ RCON APPLY محصور في Workflow يدوي typed وSFTP APPLY مقفل | ✅ |
+| بوابة صلاحيات READ ▸ STAGE ▸ APPLY — الافتراضي READ؛ RCON APPLY محصور في Workflow يدوي typed وSFTP يقتصر على proposal-only | ✅ |
 | CI عند Push/PR: اختبارات + YAML + مسح أسرار | ✅ |
 
-حدود التحكم الحالية: Gemini لا ينفّذ الأوامر؛ يقدّم اقتراحًا typed فقط. يمكن للمالك تشغيل Workflow منفصل يدويًا لتنفيذ إجراء واحد من القائمة بعد إدخال الاقتراح وبصمته ورمز الموافقة وتحديد `confirm_apply=true`. لا يوجد shell أو RCON حر، وكتابة SFTP ما زالت مقفلة، ولا إعادة تشغيل أو `/reload` أو PlugMan.
+حدود التحكم الحالية: Gemini لا ينفّذ الأوامر؛ يقدّم اقتراحًا typed فقط. يمكن للمالك تشغيل Workflow منفصل يدويًا لتنفيذ إجراء واحد من القائمة بعد إدخال الاقتراح وبصمته ورمز الموافقة وتحديد `confirm_apply=true`. لا يوجد shell أو RCON حر. SFTP يقدم اقتراح تعديل YAML فقط؛ الكتابة الفعلية ما زالت مقفلة. لا إعادة تشغيل أو `/reload` أو PlugMan.
 
 ---
 
@@ -51,7 +51,7 @@ StarsBoxPvp/
 │   ├── monitor.py                      ← CLI المراقبة (يدوي/مجدول ببوابتين)
 │   ├── diagnostics.py                  ← تصنيف سجلات إلى تقارير منظمة
 │   ├── ai_agent.py                     ← تخطيط Gemini استشاري لسجلات محلية
-│   ├── action_proposals.py             ← اقتراح أوامر إدارية محددة ببصمة موافقة
+│   ├── config_edit_proposals.py       ← اقتراح تعديل YAML scalar ببصمات ومراجعة فقط\n│   ├── action_proposals.py             ← اقتراح أوامر إدارية محددة ببصمة موافقة
 │   ├── approved_rcon_executor.py       ← إعادة التحقق ثم تنفيذ اقتراح RCON واحد
 │   ├── approved_rcon_action.py         ← مدخل Workflow يدوي يقرأ event inputs
 │   ├── security_gate.py                ← READ / STAGE / APPLY(مقفل)
