@@ -182,7 +182,6 @@ class GeminiReadOnlyAgentTests(unittest.TestCase):
         self.assertIn("لم أكتب أي ملف", result["answer"])
         self.assertIn("diff", result["answer"])
         self.assertIn("APR-" + ("B" * 12), result["answer"])
-        self.assertIn("\\n", result["answer"]) if False else None
         self.assertEqual(agent._opener.call_count, 1)
 
     def test_combined_diagnostic_function_is_declared_and_routed(self):
