@@ -1,7 +1,1 @@
-نفّذ فحص إعدادات قراءة فقط، ولا تقرأ أي سجل أو latest.log أو قاعدة بيانات أو ملف لاعب أو JAR.
-استخدم الدالة read_server_text_file (server.read_file) بشكل منفصل لكل مسار من المسارات الأربعة التالية بالضبط:
-1) plugins/StarsBoxPvp/config.yml
-2) plugins/Geyser-Spigot/config.yml
-3) plugins/FloodPass/config.yml
-4) server.properties
-لا تقرأ أي مسارات أخرى. في النتائج لا تعرض أي كلمات مرور أو مفاتيح أو عناوين اتصال أو أسرار؛ اكتفِ بإعدادات spawn وkit وenable-custom-content وonline-mode وwhite-list وresource-pack وresource-pack-sha1 واسم المنفذ إن كان موجودًا. لا تقترح أي تعديل ولا تطبّق شيئًا. اذكر بوضوح أي ملف غير موجود أو أي مسار رفضته الأداة.
+SFTP_BOX_CONFIGS_DIRECT
