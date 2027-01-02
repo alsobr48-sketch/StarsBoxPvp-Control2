@@ -35,6 +35,7 @@ class FakeRouter:
                     "action": "set_weather",
                     "command_preview": "weather rain",
                     "approval_digest": "a" * 64,
+                    "approval_id": "APR-" + ("a" * 12).upper(),
                     "approval_required": True,
                     "executed": False,
                     "execution_status": "not_executed",
@@ -120,6 +121,7 @@ class GeminiReadOnlyAgentTests(unittest.TestCase):
         self.assertEqual(agent._opener.call_count, 1)
         self.assertIn("لم أنفذه", result["answer"])
         self.assertIn("a" * 64, result["answer"])
+        self.assertIn("APR-" + ("A" * 12), result["answer"])
 
     def test_combined_diagnostic_function_is_declared_and_routed(self):
         router = FakeRouter(("server.diagnostics",))
