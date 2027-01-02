@@ -23,9 +23,15 @@ from starsboxpvp.live_deploy_assets import (
     patch_authme_config,
 )
 from starsboxpvp.live_deploy_core import _decrypt_backup
+from starsboxpvp.live_deploy_ops import _same_content
 
 
 class LiveDeploymentContractTests(unittest.TestCase):
+    def test_apply_skips_byte_identical_targets(self):
+        self.assertTrue(_same_content(b"same bytes", b"same bytes"))
+        self.assertFalse(_same_content(b"old bytes", b"new bytes"))
+        self.assertFalse(_same_content(None, b"new bytes"))
+
     def test_scope_is_exactly_ten_existing_plugin_jars_and_authme_config(self):
         self.assertEqual(len(TARGET_JARS), 10)
         self.assertEqual(len(DEPLOY_TARGET_PATHS), 11)
