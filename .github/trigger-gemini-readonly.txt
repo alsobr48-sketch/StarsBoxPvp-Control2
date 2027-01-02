@@ -1,2 +1,1 @@
-SFTP_PLUGIN_INVENTORY_DIRECT
-جرد ميتاداتا لمجلد plugins فقط، قراءة أسماء داخلية مؤقتة دون إظهارها في التقرير. أعِد أعداد الملفات وأحجامها حسب الامتدادات، وتجاوز مجلدات Geyser/Floodgate وملفاتها، ولا تقرأ محتوى أي ملف أو قاعدة بيانات. لا تفحص worlds أو playerdata أو server.properties أو logs ولا تنفذ كتابة/تعديل/حذف أو أوامر إدارية أو Gemini.
+FULL_SERVER_DIAGNOSTICS_DIRECT
