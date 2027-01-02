@@ -60,10 +60,12 @@ def _read_remote(sftp, path: str, present: bool) -> bytes | None:
 
 
 def _atomic_write(sftp, path: str, data: bytes, expected_old: bytes | None) -> None:
+    phase = "check destination"
     present, mode = _check_path(sftp, path, must_exist=expected_old is not None)
     if expected_old is None and present:
         raise DeployError("a new deployment target unexpectedly appeared during preflight")
     if expected_old is not None:
+        phase = "verify original file before staging"
         with sftp.open(path, "rb") as handle:
             current = handle.read(MAX_TARGET_FILE + 1)
         if sha256(current) != sha256(expected_old):
@@ -74,17 +76,23 @@ def _atomic_write(sftp, path: str, data: bytes, expected_old: bytes | None) -> N
     parent = PurePosixPath(path).parent.as_posix()
     temp = (PurePosixPath(parent) / (".starsbox-deploy-" + secrets.token_hex(12) + ".tmp")).as_posix()
     try:
+        phase = "open sibling temporary file (exclusive write)"
         with sftp.open(temp, "wx") as handle:
+            phase = "write temporary file bytes"
             handle.write(data)
+            phase = "flush temporary file"
             handle.flush()
         chmod = getattr(sftp, "chmod", None)
         if mode is not None and callable(chmod):
+            phase = "preserve original file permissions on temporary file"
             chmod(temp, stat.S_IMODE(mode))
+        phase = "read back temporary file"
         with sftp.open(temp, "rb") as handle:
             staged = handle.read(MAX_TARGET_FILE + 1)
         if sha256(staged) != sha256(data):
             raise DeployError("temporary remote file failed its SHA-256 verification")
         # Re-check the original precondition immediately before replacing.
+        phase = "re-check original file before atomic replacement"
         present_now, _ = _check_path(sftp, path, must_exist=expected_old is not None)
         if expected_old is None and present_now:
             raise DeployError("a new target appeared during staging; refusing replacement")
@@ -93,18 +101,24 @@ def _atomic_write(sftp, path: str, data: bytes, expected_old: bytes | None) -> N
                 current_now = handle.read(MAX_TARGET_FILE + 1)
             if sha256(current_now) != sha256(expected_old):
                 raise DeployError("a remote target changed during staging; refusing replacement")
+        phase = "POSIX atomic rename temporary file over target"
         rename(temp, path)
+        phase = "verify final target after atomic rename"
         with sftp.open(path, "rb") as handle:
             verify = handle.read(MAX_TARGET_FILE + 1)
         if sha256(verify) != sha256(data):
             raise DeployError("remote deployment target failed its post-rename hash check")
-    except Exception:
+    except Exception as exc:
         try:
             sftp.remove(temp)
         except Exception:
             pass
-        raise
-
+        if isinstance(exc, DeployError):
+            raise
+        raise DeployError(
+            f"SFTP atomic write failed during '{phase}' for {path}: "
+            f"{type(exc).__name__}: {str(exc)[:180]}"
+        ) from None
 
 def _asset_targets(stage: Path, downloaded: dict[str, bytes]) -> dict[str, bytes]:
     """Map the ten pinned third-party JARs to their exact live destination names."""
