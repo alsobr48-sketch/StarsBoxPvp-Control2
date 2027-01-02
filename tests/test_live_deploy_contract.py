@@ -18,11 +18,11 @@ from starsboxpvp.live_deploy_assets import (
     DEPLOY_TARGET_PATHS,
     TARGET_JARS,
     DeployError,
-    _decrypt_backup,
     _encrypt_backup,
     download_pinned_plugins,
     patch_authme_config,
 )
+from starsboxpvp.live_deploy_core import _decrypt_backup
 
 
 class LiveDeploymentContractTests(unittest.TestCase):
