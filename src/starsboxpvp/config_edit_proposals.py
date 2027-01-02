@@ -112,7 +112,7 @@ def _canonical_digest(payload: dict[str, Any]) -> str:
     return hashlib.sha256(encoded).hexdigest()
 
 
-def _validate_edit_path(raw_path: str) -> str:
+def validate_config_edit_path(raw_path: str) -> str:
     if not isinstance(raw_path, str):
         raise ConfigEditProposalError("configuration path must be text")
     try:
@@ -297,7 +297,7 @@ def build_config_edit_proposal(
     now: datetime | None = None,
 ) -> dict[str, Any]:
     """Build a proposal for one existing non-sensitive YAML scalar; never write it."""
-    normalized_path = _validate_edit_path(path)
+    normalized_path = validate_config_edit_path(path)
     key_parts = _validate_key_path(key_path)
     _original_text, parsed = _load_yaml(original_content)
     new_content, old_value = _build_new_yaml(parsed, key_parts, value)
@@ -376,7 +376,7 @@ def verify_config_edit_proposal(
         created = _parse_time(proposal.get("created_at"))
         expires = _parse_time(proposal.get("expires_at"))
         current = _now_utc(now)
-        _validate_edit_path(proposal["path"])
+        validate_config_edit_path(proposal["path"])
         _validate_key_path(proposal["key_path"])
     except (ConfigEditProposalError, TypeError, ValueError):
         return False
