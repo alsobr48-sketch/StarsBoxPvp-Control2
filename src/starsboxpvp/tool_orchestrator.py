@@ -17,7 +17,7 @@ from .sftp_client import SftpError, SftpReader
 from .redaction import redact_text
 from .rcon_client import RconClient
 from .action_proposals import ProposalError, build_action_proposal
-from .config_edit_proposals import ConfigEditProposalError, build_config_edit_proposal
+from .config_edit_proposals import (ConfigEditProposalError, build_config_edit_proposal,\n                                    validate_config_edit_path)
 
 _MAX_LOG_BYTES = 2 * 1024 * 1024
 _MAX_TOOL_FILE_BYTES = 64 * 1024
@@ -131,7 +131,10 @@ class ReadOnlyToolRouter:
             if not valid_value:
                 raise ToolDispatchError("typed value does not match its declared field")
             try:
-                normalized_path = self._sftp.validate_path(args["path"]).as_posix()
+                # Reject unsupported plugin/path scopes before the SFTP transport
+                # reads any bytes (notably Floodgate key files and Bedrock configs).
+                normalized_path = validate_config_edit_path(args["path"])
+                normalized_path = self._sftp.validate_path(normalized_path).as_posix()
                 self._require_read("propose_config_edit", path=normalized_path)
                 original_content = self._sftp.read_file(normalized_path)
                 proposal = build_config_edit_proposal(
