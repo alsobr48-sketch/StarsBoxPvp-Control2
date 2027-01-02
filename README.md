@@ -24,7 +24,7 @@
 | SFTP آمن: قارئ فقط + سياسة مسارات + تثبيت بصمة مضيف + Paramiko | ✅ اتصال MCServerHost حي وقراءة السجل وجرد JARs نجحت |
 | RCON بقائمة قراءة فقط: `list`, `tps`, `version`, `plugins` | ✅ نجاح حي عبر GitHub Actions؛ الأوامر الأربعة تعمل في التشخيص المجمّع |
 | تقرير موحد RCON + SFTP: صحة Paper والسجل وإصدارات الإضافات | ✅ أداة `server.full_diagnostics` نجحت حيًا وعبر اختبارات CI |
-| نسخ احتياطي: محلي SHA-256 + نسخة Plugins مشفّرة AES-256-GCM | ✅ محليًا؛ Workflow الإنتاجي جاهز وينتظر Secret المفتاح والتأكيد اليدوي |
+| نسخ احتياطي: محلي SHA-256 + نسخة Plugins مشفّرة AES-256-GCM | ✅ محليًا؛ Workflow الإنتاجي يتطلب Secret المفتاح والتأكيد اليدوي |
 | جرد إضافات: إصدارات/اعتماديات/تعارضات/توافق Paper+Java/هاشات | ✅ محليًا (لا تنزيل أي إضافة) |
 | إدارة إعدادات YAML/JSON/Properties: تحقق/مقارنة/Dry Run/Stage/Rollback | ✅ محليًا (لا تعديل إنتاجي) |
 | بوابة صلاحيات READ ▸ STAGE ▸ APPLY — الافتراضي READ وAPPLY مقفل ضد البيئة والملفات | ✅ |
@@ -45,6 +45,7 @@ StarsBoxPvp/
 │   ├── readonly-server-manual.yml      ← أدوات RCON/SFTP للقراءة وGemini Function Calling
 │   ├── monitor-manual.yml              ← مراقبة يدوية بمحرك المراقبة
 │   ├── monitor-scheduled.yml           ← مجدول كل 5 دقائق (معطّل افتراضيًا)
+│   ├── encrypted-plugin-backup.yml     ← نسخة Plugins مشفّرة AES-256-GCM (يدوي)
 │   └── ci.yml                          ← جودة: اختبارات + YAML + مسح أسرار (Push/PR)
 ├── src/starsboxpvp/
 │   ├── connectivity.py                 ← فحص TCP مصنّف + سجل محدود + كبت تنبيهات
@@ -60,8 +61,7 @@ StarsBoxPvp/
 │   ├── tool_orchestrator.py            ← موجّه RCON/SFTP ثابت ومحدود
 │   ├── readonly_server.py              ← مدخل CLI/Workflow للقراءة الحية
 │   ├── backup_manager.py               ← نسخ محلي SHA-256 + تحقق + استعادة آمنة
-│   ├── remote_plugin_backup.py         ← SFTP read-only + AES-256-GCM
-│   ├── remote_plugin_backup.py         ← نسخة Plugins مشفّرة AES-256-GCM
+│   ├── remote_plugin_backup.py         ← SFTP read-only + نسخة Plugins مشفّرة AES-256-GCM
 │   ├── plugin_manager.py               ← جرد jars وتوافقها وتعارضاتها
 │   ├── config_manager.py               ← تحقق/مقارنة/تهيئة إعدادات (Dry Run)
 │   └── redaction.py                    ← إخفاء الأسرار من كل المخرجات
@@ -109,6 +109,7 @@ StarsBoxPvp/
 | `MC_RCON_PASSWORD` | مصادقة RCON لأدوات القراءة المسموحة |
 | `GEMINI_API_KEY` | Gemini Function Calling والتشخيص الحي |
 | `MC_SFTP_PASSWORD` | قراءة السجل وجرد ملفات الإضافات والتقرير الموحّد |
+| `STARSBOX_BACKUP_ENCRYPTION_KEY` | مفتاح Base64 بطول 32 بايت لتشفير نسخة ملفات Plugins الثابتة فقط (AES-256-GCM) |
 
 لا تضع أي قيمة سرية في README أو ملفات المشروع. لا تحتاج إلى تغيير الأسرار التي تعمل حاليًا.
 
