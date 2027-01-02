@@ -72,3 +72,23 @@
 - لا يوجد تشغيل تلقائي من Gemini؛ استدعاء `propose_server_action` لا يفتح اتصال RCON.
 - لا يوجد SFTP write أو استبدال إعدادات أو رفع JAR أو إعادة تشغيل.
 - `APPLY` لا يُفتح عبر متغيرات البيئة. الفتح البرمجي المحصور يوجد داخل CLI الخاص بالـWorkflow اليدوي وبعد التحقق من المدخلات.
+
+## اقتراح تعديل إعداد عبر SFTP — دون تطبيق
+
+أصبح Gemini قادرًا على إعداد اقتراح تعديل واحد في ملف إعداد YAML لإضافة Java، لكن هذه الوظيفة **proposal-only** ولا تكتب إلى السيرفر.
+
+1. افتح [StarsBoxPvp — Manual read-only server tools](https://github.com/alsobr48-sketch/StarsBoxPvp-Control2/actions/workflows/readonly-server-manual.yml).
+2. اختر `ai.ask`.
+3. اطلب تعديلًا واحدًا محددًا، مثل: «اقترح تغيير `combat.cooldown` في `plugins/StarsBoxPvp/config.yml` إلى 6».
+4. راجع معاينة diff، وقارن بصمتي الملف الحالي والمقترح، واحتفظ بمعرّف الاقتراح وبصمة الموافقة.
+
+### النطاق والقيود
+
+- المسارات المقبولة حاليًا: `plugins/<Plugin>/config.yml`, `config.yaml`, `settings.yml`, أو `settings.yaml`.
+- يُسمح بتعديل قيمة scalar واحدة موجودة مسبقًا، مع الحفاظ على نوعها (نص/Boolean/عدد).
+- تُرفض مفاتيح كلمات المرور والأسرار وTokens وAPI keys وAuth وRCON وقواعد البيانات وWebhooks.
+- تُستبعد إعدادات Geyser وFloodgate وملفات JAR وكل المسارات الأخرى.
+- الاقتراح مرتبط بـ SHA-256 للملف قبل التعديل وبعده، وبصمة موافقة كاملة ورمز `APR-...`، وصلاحيته 30 دقيقة.
+- يعرض Gemini الـdiff بعد تنقيح الأنماط السرية. قد يعيد PyYAML تنسيق الملف أو إزالة التعليقات؛ لذلك يجب مراجعة كامل معاينة التغيير قبل أي تطبيق.
+
+**لا يوجد تطبيق SFTP في هذه المرحلة.** لم يتم تفعيل `SftpWriter`، ولا يزال `ParamikoSftpTransport.write_bytes` يرفض الكتابة. لا يرفع هذا الاقتراح أي ملف، ولا يغير أي ملف إنتاج، ولا ينشئ Snapshot أو نسخة احتياطية.
