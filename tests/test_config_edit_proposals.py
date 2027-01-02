@@ -48,7 +48,7 @@ class ConfigEditProposalTests(unittest.TestCase):
         self.assertEqual(proposal["key_path"], "combat.cooldown")
         self.assertEqual(proposal["original_sha256"], hashlib.sha256(self.original).hexdigest())
         self.assertNotEqual(proposal["original_sha256"], proposal["proposed_sha256"])
-        self.assertIn("+  cooldown: 6", proposal["diff_preview"])
+        self.assertIn("setting: combat.cooldown", proposal["diff_preview"])\n        self.assertIn("+ proposed: 6", proposal["diff_preview"])\n        self.assertNotIn("messages.prefix", proposal["diff_preview"])
         self.assertTrue(proposal["approval_required"])
         self.assertFalse(proposal["executed"])
         self.assertEqual(proposal["execution_status"], "not_executed")
@@ -110,6 +110,18 @@ class ConfigEditProposalTests(unittest.TestCase):
             with self.subTest(path=path):
                 with self.assertRaises(ConfigEditProposalError):
                     self.build(path=path)
+
+    def test_preview_withholds_unrelated_comments_and_other_settings(self):
+        source = (
+            b"# rcon.password: DO_NOT_EXPOSE_THIS_COMMENT\\n"
+            b"combat:\\n  cooldown: 4\\n"
+            b"private-note: DO_NOT_EXPOSE_THIS_SETTING\\n"
+        )
+        proposal = self.build(original_content=source)
+        self.assertIn("setting: combat.cooldown", proposal["diff_preview"])
+        self.assertNotIn("DO_NOT_EXPOSE_THIS_COMMENT", proposal["diff_preview"])
+        self.assertNotIn("DO_NOT_EXPOSE_THIS_SETTING", proposal["diff_preview"])
+        self.assertNotIn("rcon.password", proposal["diff_preview"])
 
     def test_sensitive_key_paths_are_rejected(self):
         for key_path in (
