@@ -239,6 +239,17 @@ class ConfigEditRouterTests(unittest.TestCase):
         self.assertEqual(self.transport.write_calls, 0)
         self.assertEqual(self.transport.files["plugins/StarsBoxPvp/config.yml"], self.content)
 
+    def test_router_rejects_oversized_config_before_remote_read(self):
+        self.transport.files["plugins/StarsBoxPvp/config.yml"] = b"x" * (64 * 1024 + 1)
+        with self.assertRaises(ToolDispatchError):
+            self.router.dispatch("server.propose_config_edit", {
+                "path": "plugins/StarsBoxPvp/config.yml",
+                "key_path": "combat.cooldown",
+                "value_number": 6,
+            })
+        self.assertEqual(self.transport.read_calls, [])
+        self.assertEqual(self.transport.write_calls, 0)
+
     def test_router_rejects_bedrock_path_before_any_remote_read(self):
         with self.assertRaises(ToolDispatchError):
             self.router.dispatch("server.propose_config_edit", {
