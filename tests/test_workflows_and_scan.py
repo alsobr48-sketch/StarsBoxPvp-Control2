@@ -143,6 +143,19 @@ class WorkflowContractTests(unittest.TestCase):
             text.count("steps.chatgpt_request.outputs.mode != 'SFTP_PLUGIN_INVENTORY_DIRECT'"), 2
         )
 
+    def test_chatgpt_push_request_can_inventory_geyser_resource_dirs_without_gemini(self):
+        text = read('.github/workflows/readonly-server-manual.yml')
+        self.assertIn('SFTP_GEYSER_RESOURCES_DIRECT', text)
+        direct = text.split('- name: Run ChatGPT-triggered direct Geyser resource directory inventory', 1)[1].split('- name: Run ChatGPT-triggered combined full server diagnostic', 1)[0]
+        self.assertIn('plugins/Geyser-Spigot/packs', direct)
+        self.assertIn('plugins/Geyser-Spigot/custom_mappings', direct)
+        self.assertIn('ParamikoSftpTransport', direct)
+        self.assertIn('SftpReader', direct)
+        self.assertIn('secrets.MC_SFTP_PASSWORD', direct)
+        self.assertNotIn('latest.log', direct)
+        self.assertNotIn('GEMINI_API_KEY', direct)
+        self.assertNotIn('secrets.MC_RCON_PASSWORD', direct)
+        self.assertEqual(text.count("steps.chatgpt_request.outputs.mode != 'SFTP_GEYSER_RESOURCES_DIRECT'"), 2)
     def test_chatgpt_push_request_can_read_boxpvp_configs_without_gemini(self):
         text = read(".github/workflows/readonly-server-manual.yml")
         self.assertIn("SFTP_BOX_CONFIGS_DIRECT", text)
