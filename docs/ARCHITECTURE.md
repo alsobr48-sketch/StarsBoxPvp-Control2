@@ -71,9 +71,10 @@ GitHub هو منصة التحكم والإصدارات، والمستودع يح
 | `monitor.py` | CLI المراقبة اليدوي/المجدول + سجل محدود + كبت التنبيهات + ملخص GitHub | عبر connectivity فقط |
 | `diagnostics.py` | تصنيف سجلات Minecraft إلى Findings منظمة بأدلة وخطورة وحلول وتحقق | لا |
 | `ai_agent.py` | إرسال Findings محلية محدودة إلى Gemini لإنتاج توصيات استشارية متحققة الأدلة | Google API فقط؛ لا اتصال بالسيرفر ولا أدوات تنفيذ |
-| `gemini_tools.py` | Gemini Function Calling؛ الأدوات تمر عبر ReadOnlyToolRouter وتُعاد بيانات التشخيص المجمّع دون جولة تلخيص ثانية | Google API مع RCON/SFTP المسموح فقط؛ لا shell ولا كتابة ولا APPLY |
-| `tool_orchestrator.py` | موجّه أدوات ثابت للقراءة فقط: status/players/TPS/version/plugins/diagnostics/plugin jars/ملفات مسموحة؛ يفرض SafetyGate والتنقيح وحدود المخرجات | عبر العملاء المحقون فقط؛ لا ينشئ اتصالًا بنفسه |
+| `gemini_tools.py` | Gemini Function Calling للقراءة وإنشاء اقتراح إداري ببصمة موافقة؛ لا تنفيذ | Google API مع RCON/SFTP للقراءة فقط؛ اقتراحات الأوامر محلية ولا تُرسل إلى RCON |
+| `tool_orchestrator.py` | موجّه أدوات ثابت للقراءة فقط، مع إعداد اقتراحات إدارية typed دون تنفيذ | عبر العملاء المحقون لعمليات القراءة؛ أداة الاقتراح لا تتصل بالسيرفر |
 | `readonly_server.py` | مدخل Workflow يهيئ عميل RCON أو SFTP أو كليهما للتقرير الموحّد، ويغلق الاتصال بعد القراءة | SFTP وRCON عند التشغيل اليدوي أو Push marker |
+| `action_proposals.py` | قائمة أوامر إدارية typed، تحقق المدخلات، بصمة SHA-256 وانتهاء موافقة خلال 30 دقيقة؛ لا تنفيذ | لا |
 | `security_gate.py` | بوابة READ/STAGE/APPLY؛ APPLY مقفل ولا يُفتح من البيئة | لا |
 | `path_policy.py` | سياسة مسارات نسبية بقائمة سماح ومنع Path Traversal | لا |
 | `sftp_client.py` | قارئ SFTP للقراءة فقط + كاتب معطّل + بصمة مضيف SHA256 | لا (Transport واجهة) |
