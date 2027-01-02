@@ -82,9 +82,11 @@ def _safe_text(value: Any, *, field: str, max_chars: int) -> str:
     if not normalized or len(normalized) > max_chars:
         raise ProposalError(f"{field} must contain 1 to {max_chars} characters")
     try:
-        normalized.encode("utf-8", errors="strict")
+        encoded = normalized.encode("utf-8", errors="strict")
     except UnicodeEncodeError:
         raise ProposalError(f"{field} must be valid UTF-8 text") from None
+    if len(encoded) > 480:
+        raise ProposalError(f"{field} exceeds the UTF-8 byte limit")
     if any(ord(char) < 0x20 or ord(char) == 0x7F for char in normalized):
         raise ProposalError(f"{field} must not contain control characters")
     if any(char in normalized for char in (";", "\\", "`")):
