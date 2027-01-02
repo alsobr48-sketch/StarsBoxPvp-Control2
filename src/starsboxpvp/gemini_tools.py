@@ -319,12 +319,12 @@ class GeminiReadOnlyAgent:
                         "model": self.model,
                         "mode": "proposal-only",
                         "answer": (
-                            "أعددت اقتراح إجراء للسيرفر، ولم أنفذه.\\n"
-                            f"الإجراء: {proposal_data.get('action')}\\n"
-                            f"الأمر المعاين: {proposal_data.get('command_preview')}\\n"
-                            f"معرّف الاقتراح: {proposal_data.get('proposal_id')}\\n"
-                            f"بصمة الموافقة: {proposal_data.get('approval_digest')}\\n"
-                            f"تنتهي صلاحية الموافقة: {proposal_data.get('expires_at')}\\n"
+                            "أعددت اقتراح إجراء للسيرفر، ولم أنفذه.\n"
+                            f"الإجراء: {proposal_data.get('action')}\n"
+                            f"الأمر المعاين: {proposal_data.get('command_preview')}\n"
+                            f"معرّف الاقتراح: {proposal_data.get('proposal_id')}\n"
+                            f"بصمة الموافقة: {proposal_data.get('approval_digest')}\n"
+                            f"تنتهي صلاحية الموافقة: {proposal_data.get('expires_at')}\n"
                             "يتطلب مراجعتك وموافقتك اليدوية في خطوة تنفيذ منفصلة."
                         ),
                         "proposals": [proposal_data],
