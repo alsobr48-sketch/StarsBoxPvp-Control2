@@ -24,7 +24,7 @@
 | SFTP آمن: قارئ فقط + سياسة مسارات + تثبيت بصمة مضيف + Paramiko | ✅ اتصال MCServerHost حي وقراءة السجل وجرد JARs نجحت |
 | RCON بقائمة قراءة فقط: `list`, `tps`, `version`, `plugins` | ✅ نجاح حي عبر GitHub Actions؛ الأوامر الأربعة تعمل في التشخيص المجمّع |
 | تقرير موحد RCON + SFTP: صحة Paper والسجل وإصدارات الإضافات | ✅ أداة `server.full_diagnostics` نجحت حيًا وعبر اختبارات CI |
-| نسخ احتياطي: محلي SHA-256 + نسخة Plugins مشفّرة AES-256-GCM | ✅ شُغّلت نسخة إنتاجية مشفّرة بنجاح: 113 ملفًا؛ Artifact محفوظ حتى 1 فبراير 2027 |
+| نسخ احتياطي: محلي SHA-256 + نسخة Plugins مشفّرة AES-256-GCM + استعادة staging | ✅ نسخة إنتاجية تحققت + أداة استعادة محلية آمنة قيد CI |
 | جرد إضافات: إصدارات/اعتماديات/تعارضات/توافق Paper+Java/هاشات | ✅ محليًا (لا تنزيل أي إضافة) |
 | إدارة إعدادات YAML/JSON/Properties: تحقق/مقارنة/Dry Run/Stage/Rollback | ✅ محليًا (لا تعديل إنتاجي) |
 | بوابة صلاحيات READ ▸ STAGE ▸ APPLY — الافتراضي READ وAPPLY مقفل ضد البيئة والملفات | ✅ |
@@ -62,6 +62,7 @@ StarsBoxPvp/
 │   ├── readonly_server.py              ← مدخل CLI/Workflow للقراءة الحية
 │   ├── backup_manager.py               ← نسخ محلي SHA-256 + تحقق + استعادة آمنة
 │   ├── remote_plugin_backup.py         ← SFTP read-only + نسخة Plugins مشفّرة AES-256-GCM
+│   ├── restore_plugin_backup.py       ← تحقق وفك تشفير واستعادة محلية إلى staging فقط
 │   ├── plugin_manager.py               ← جرد jars وتوافقها وتعارضاتها
 │   ├── config_manager.py               ← تحقق/مقارنة/تهيئة إعدادات (Dry Run)
 │   └── redaction.py                    ← إخفاء الأسرار من كل المخرجات
@@ -134,6 +135,20 @@ StarsBoxPvp/
 نجح اتصال SFTP الحي ببصمة SSH المثبتة، ونجحت قراءة `logs/latest.log` وجرد ملفات JAR. بصمة المضيف مثبتة في `config/sftp_host_key_sha256.txt`، وكلمة مرور SFTP موجودة في GitHub Secrets. راجع [docs/SFTP.md](docs/SFTP.md) و[docs/GITHUB_VARIABLES_AND_SECRETS.md](docs/GITHUB_VARIABLES_AND_SECRETS.md) لتفاصيل التشغيل.
 
 ---
+
+## استعادة نسخة Plugins مشفّرة إلى staging محلي
+
+بعد تنزيل `StarsBoxPvp-plugins.sbx` من Artifact، يمكن فكها محليًا بأداة الاستعادة المضافة. الأداة لا تتصل بخادم الإنتاج، وتتطلب وجهة جديدة غير موجودة، وتكتب الملفات بصلاحيات `0600` والمجلدات بصلاحيات `0700`. لا تنفذ هذه الأداة رفعًا أو تطبيقًا على السيرفر.
+
+```bash
+export STARSBOX_BACKUP_ENCRYPTION_KEY  # أدخل المفتاح في بيئتك المحلية دون وضعه في المستودع
+PYTHONPATH=src python3 -m starsboxpvp.restore_plugin_backup \\
+  --input /path/to/StarsBoxPvp-plugins.sbx \\
+  --destination ./restore-staging \\
+  --confirm
+```
+
+راجع محتويات مجلد staging يدويًا قبل أي إجراء نشر منفصل.
 
 ## التشغيل المحلي (اختياري — CI يفعل الأهم تلقائيًا)
 
