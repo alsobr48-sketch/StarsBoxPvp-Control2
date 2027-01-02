@@ -95,6 +95,16 @@ class ApprovedRconActionCliTests(unittest.TestCase):
             )
         self.assertEqual(constructed, [])
 
+    def test_reviewed_command_must_match_proposal_preview_before_client_creation(self):
+        constructed = []
+        with self.assertRaises(ApprovedActionConfigError):
+            run_from_env(
+                self.env(STARSBOX_REVIEWED_COMMAND="weather thunder"),
+                client_factory=lambda *args, **kwargs: constructed.append(args),
+                now=self.now,
+            )
+        self.assertEqual(constructed, [])
+
     def test_duplicate_json_keys_are_rejected(self):
         constructed = []
         duplicate = '{"action":"set_time","action":"stop"}'
