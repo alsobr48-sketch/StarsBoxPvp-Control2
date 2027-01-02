@@ -96,7 +96,7 @@ jobs:
           set -euo pipefail
           REQUEST_MODE="$(head -n 1 .github/trigger-gemini-readonly.txt)"
           case "$REQUEST_MODE" in
-            RCON_DIAGNOSTICS_DIRECT|SFTP_LOG_DIAGNOSTICS_DIRECT|SFTP_BEDROCK_JAVA_DIAGNOSTICS_DIRECT|SFTP_JAVA_WARNING_DIAGNOSTICS_DIRECT|FULL_SERVER_DIAGNOSTICS_DIRECT|SFTP_PLUGIN_INVENTORY_DIRECT|GEMINI_HEALTH_CHECK) ;;
+            RCON_DIAGNOSTICS_DIRECT|SFTP_LOG_DIAGNOSTICS_DIRECT|SFTP_BEDROCK_JAVA_DIAGNOSTICS_DIRECT|SFTP_JAVA_WARNING_DIAGNOSTICS_DIRECT|FULL_SERVER_DIAGNOSTICS_DIRECT|SFTP_PLUGIN_INVENTORY_DIRECT|SFTP_PLUGIN_FILES_DIRECT|GEMINI_HEALTH_CHECK) ;;
             *) REQUEST_MODE="GEMINI_ASK" ;;
           esac
           echo "mode=$REQUEST_MODE" >> "$GITHUB_OUTPUT"
@@ -163,6 +163,17 @@ jobs:
         run: |
           set -euo pipefail
           python -m starsboxpvp.readonly_server --tool server.plugin_inventory
+      - name: Run ChatGPT-triggered direct plugin JAR file listing
+        if: github.event_name == 'push' && steps.chatgpt_request.outputs.mode == 'SFTP_PLUGIN_FILES_DIRECT'
+        env:
+          MC_SFTP_HOST: ${{ vars.MC_SFTP_HOST }}
+          MC_SFTP_PORT: ${{ vars.MC_SFTP_PORT }}
+          MC_SFTP_USERNAME: ${{ vars.MC_SFTP_USERNAME }}
+          MC_SFTP_HOST_KEY_SHA256: ${{ steps.sftp_host_key_pin.outputs.sha256 }}
+          MC_SFTP_PASSWORD: ${{ secrets.MC_SFTP_PASSWORD }}
+        run: |
+          set -euo pipefail
+          python -m starsboxpvp.readonly_server --tool server.plugin_files
       - name: Run ChatGPT-triggered combined full server diagnostic
         if: github.event_name == 'push' && steps.chatgpt_request.outputs.mode == 'FULL_SERVER_DIAGNOSTICS_DIRECT'
         env:
