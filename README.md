@@ -209,11 +209,14 @@ PYTHONPATH=src python3 -m starsboxpvp.config_manager diff old.yml new.yml
 - [`docs/PHASES.md`](docs/PHASES.md) · [`docs/ROADMAP.md`](docs/ROADMAP.md) — المراحل وما يلزم الخطوة التالية
 - [`reports/AUTONOMOUS_ENGINEERING_REPORT.md`](reports/AUTONOMOUS_ENGINEERING_REPORT.md) — تقرير المهمة والتدقيقين
 
-## الخطوة التالية
+## الخطوة التالية — نسخة كاملة قبل أي تعديل إنتاجي
 
-1. أضف GitHub Secret باسم `STARSBOX_BACKUP_ENCRYPTION_KEY` كما هو موضح في [docs/BACKUP.md](docs/BACKUP.md).
-2. شغّل [Workflow النسخ المشفّر](https://github.com/alsobr48-sketch/StarsBoxPvp-Control2/actions/workflows/encrypted-plugin-backup.yml) بعد اختيار التأكيد اليدوي.
-3. بعد تنزيل Artifact وحفظ مفتاحه، تُبنى مرحلة لقطة متسقة للعالم وقواعد البيانات في نافذة صيانة مستقلة.
-4. تعديل ملفات الإنتاج وAPPLY والأوامر الإدارية تظل مقفلة حتى إثبات الاستعادة وخطة التراجع.
+**اكتملت نسخة Plugins المشفّرة** بتاريخ 2 يناير 2027، وتحققنا محليًا من فك تشفيرها واستخراج الملفات الـ113 ومطابقة بصماتها. لكنها لا تشمل العالم أو قواعد البيانات أو بيانات اللاعبين.
 
-**تم تنفيذ أول نسخة إنتاجية مشفّرة بنجاح في 2 يناير 2027**؛ تفاصيل التشغيل والحزمة والتحقق موثقة في [docs/BACKUP.md](docs/BACKUP.md). النسخة تشمل ملفات Plugins الثابتة فقط، وليست نسخة كاملة للعالم أو قواعد البيانات.
+المرحلة الجارية هي النسخة الكاملة:
+1. افتح لوحة MCServerHost وتحقق من ظهور قسم **Snapshots**.
+2. عند توفره، أنشئ Snapshot باسم واضح وانتظر اكتماله؛ لا تضغط Restore لأن ذلك يستبدل ملفات السيرفر الحالية.
+3. إذا لم تتوفر Snapshots في خطتك، سنستخدم نسخة SFTP كاملة بعد إيقاف السيرفر تمامًا.
+4. بعد امتلاك نسخة كاملة، نختبر الاستعادة على سيرفر منفصل قبل فتح أي مسار كتابة على الإنتاج.
+
+راجع [خارطة الطريق](docs/ROADMAP.md)، و[المراحل](docs/PHASES.md)، ودليل [النسخ والتعافي](docs/BACKUP.md).
