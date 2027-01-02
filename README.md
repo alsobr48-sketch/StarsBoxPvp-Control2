@@ -141,7 +141,7 @@ StarsBoxPvp/
 بعد تنزيل `StarsBoxPvp-plugins.sbx` من Artifact، يمكن فكها محليًا بأداة الاستعادة المضافة. الأداة لا تتصل بخادم الإنتاج، وتتطلب وجهة جديدة غير موجودة، وتكتب الملفات بصلاحيات `0600` والمجلدات بصلاحيات `0700`. لا تنفذ هذه الأداة رفعًا أو تطبيقًا على السيرفر.
 
 ```bash
-read -rsp 'Encryption key: ' STARSBOX_BACKUP_ENCRYPTION_KEY; printf '\\n'; export STARSBOX_BACKUP_ENCRYPTION_KEY
+read -rsp 'Encryption key: ' STARSBOX_BACKUP_ENCRYPTION_KEY; echo; export STARSBOX_BACKUP_ENCRYPTION_KEY
 PYTHONPATH=src python3 -m starsboxpvp.restore_plugin_backup \\
   --input /path/to/StarsBoxPvp-plugins.sbx \\
   --destination ./restore-staging \\

@@ -115,7 +115,7 @@ PYTHONPATH=src python3 -m starsboxpvp.backup_manager \
 أضيفت أداة مستقلة لاختبار الاستعادة وفك الحزمة على جهاز المشغّل دون الاتصال بـMCServerHost:
 
 ```bash
-read -rsp 'Encryption key: ' STARSBOX_BACKUP_ENCRYPTION_KEY; printf '\\n'; export STARSBOX_BACKUP_ENCRYPTION_KEY
+read -rsp 'Encryption key: ' STARSBOX_BACKUP_ENCRYPTION_KEY; echo; export STARSBOX_BACKUP_ENCRYPTION_KEY
 PYTHONPATH=src python3 -m starsboxpvp.restore_plugin_backup \
   --input /path/to/StarsBoxPvp-plugins.sbx \
   --destination ./restore-staging \
