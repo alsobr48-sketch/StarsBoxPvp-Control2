@@ -15,7 +15,8 @@ from .diagnostics import diagnose_text
 from .security_gate import OperationRequest, PermissionLevel, SafetyGate
 from .sftp_client import SftpError, SftpReader
 from .redaction import redact_text
-from .rcon_client import RconClient\nfrom .action_proposals import ProposalError, build_action_proposal
+from .rcon_client import RconClient
+from .action_proposals import ProposalError, build_action_proposal
 
 _MAX_LOG_BYTES = 2 * 1024 * 1024
 _MAX_TOOL_FILE_BYTES = 64 * 1024
