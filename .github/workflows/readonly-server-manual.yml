@@ -228,7 +228,7 @@ jobs:
             python -m starsboxpvp.readonly_server --tool "${{ github.event.inputs.tool }}"
           fi
       - name: Check outbound Google API connectivity
-        if: (github.event_name == 'push' && steps.chatgpt_request.outputs.mode != 'RCON_DIAGNOSTICS_DIRECT' && steps.chatgpt_request.outputs.mode != 'SFTP_LOG_DIAGNOSTICS_DIRECT' && steps.chatgpt_request.outputs.mode != 'SFTP_BEDROCK_JAVA_DIAGNOSTICS_DIRECT' && steps.chatgpt_request.outputs.mode != 'SFTP_JAVA_WARNING_DIAGNOSTICS_DIRECT' && steps.chatgpt_request.outputs.mode != 'FULL_SERVER_DIAGNOSTICS_DIRECT' && steps.chatgpt_request.outputs.mode != 'SFTP_PLUGIN_INVENTORY_DIRECT') || github.event.inputs.tool == 'ai.ask'
+        if: (github.event_name == 'push' && steps.chatgpt_request.outputs.mode != 'RCON_DIAGNOSTICS_DIRECT' && steps.chatgpt_request.outputs.mode != 'SFTP_LOG_DIAGNOSTICS_DIRECT' && steps.chatgpt_request.outputs.mode != 'SFTP_BEDROCK_JAVA_DIAGNOSTICS_DIRECT' && steps.chatgpt_request.outputs.mode != 'SFTP_JAVA_WARNING_DIAGNOSTICS_DIRECT' && steps.chatgpt_request.outputs.mode != 'FULL_SERVER_DIAGNOSTICS_DIRECT' && steps.chatgpt_request.outputs.mode != 'SFTP_PLUGIN_INVENTORY_DIRECT' && steps.chatgpt_request.outputs.mode != 'SFTP_PLUGIN_FILES_DIRECT') || github.event.inputs.tool == 'ai.ask'
         run: |
           python - <<'PY'
           import socket
@@ -268,7 +268,7 @@ jobs:
               sys.exit(26)
           PY
       - name: Run Gemini read-only assistant
-        if: (github.event_name == 'push' && steps.chatgpt_request.outputs.mode != 'RCON_DIAGNOSTICS_DIRECT' && steps.chatgpt_request.outputs.mode != 'SFTP_LOG_DIAGNOSTICS_DIRECT' && steps.chatgpt_request.outputs.mode != 'SFTP_BEDROCK_JAVA_DIAGNOSTICS_DIRECT' && steps.chatgpt_request.outputs.mode != 'SFTP_JAVA_WARNING_DIAGNOSTICS_DIRECT' && steps.chatgpt_request.outputs.mode != 'FULL_SERVER_DIAGNOSTICS_DIRECT' && steps.chatgpt_request.outputs.mode != 'SFTP_PLUGIN_INVENTORY_DIRECT') || github.event.inputs.tool == 'ai.ask'
+        if: (github.event_name == 'push' && steps.chatgpt_request.outputs.mode != 'RCON_DIAGNOSTICS_DIRECT' && steps.chatgpt_request.outputs.mode != 'SFTP_LOG_DIAGNOSTICS_DIRECT' && steps.chatgpt_request.outputs.mode != 'SFTP_BEDROCK_JAVA_DIAGNOSTICS_DIRECT' && steps.chatgpt_request.outputs.mode != 'SFTP_JAVA_WARNING_DIAGNOSTICS_DIRECT' && steps.chatgpt_request.outputs.mode != 'FULL_SERVER_DIAGNOSTICS_DIRECT' && steps.chatgpt_request.outputs.mode != 'SFTP_PLUGIN_INVENTORY_DIRECT' && steps.chatgpt_request.outputs.mode != 'SFTP_PLUGIN_FILES_DIRECT') || github.event.inputs.tool == 'ai.ask'
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
