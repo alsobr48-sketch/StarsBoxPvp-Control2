@@ -219,7 +219,8 @@ class ConfigEditRouterTests(unittest.TestCase):
             "value_number": 6,
         })
         self.assertEqual(result["mode"], "proposal-only")
-        self.assertEqual(result["data"]["proposed_sha256"], result["data"]["proposed_sha256"])
+        self.assertRegex(result["data"]["proposed_sha256"], r"^[0-9a-f]{64}$")
+        self.assertNotEqual(result["data"]["proposed_sha256"], result["data"]["original_sha256"])
         self.assertFalse(result["data"]["executed"])
         self.assertEqual(self.transport.write_calls, 0)
         self.assertEqual(self.transport.files["plugins/StarsBoxPvp/config.yml"], self.content)
