@@ -149,11 +149,11 @@ jobs:
           STARSBOX_BACKUP_ENCRYPTION_KEY: ${{ secrets.STARSBOX_BACKUP_ENCRYPTION_KEY }}
         run: |
           set -euo pipefail
-          : "\${MC_SFTP_HOST:?MC_SFTP_HOST variable is required}"
-          : "\${MC_SFTP_PORT:?MC_SFTP_PORT variable is required}"
-          : "\${MC_SFTP_USERNAME:?MC_SFTP_USERNAME variable is required}"
-          : "\${MC_SFTP_PASSWORD:?MC_SFTP_PASSWORD secret is required}"
-          : "\${STARSBOX_BACKUP_ENCRYPTION_KEY:?STARSBOX_BACKUP_ENCRYPTION_KEY secret is required}"
+          : "${MC_SFTP_HOST:?MC_SFTP_HOST variable is required}"
+          : "${MC_SFTP_PORT:?MC_SFTP_PORT variable is required}"
+          : "${MC_SFTP_USERNAME:?MC_SFTP_USERNAME variable is required}"
+          : "${MC_SFTP_PASSWORD:?MC_SFTP_PASSWORD secret is required}"
+          : "${STARSBOX_BACKUP_ENCRYPTION_KEY:?STARSBOX_BACKUP_ENCRYPTION_KEY secret is required}"
           python -m starsboxpvp.live_deploy prepare \
             --workdir "$RUNNER_TEMP/starsbox-live" \
             --backup "$RUNNER_TEMP/starsbox-live-rollback.sbx"
