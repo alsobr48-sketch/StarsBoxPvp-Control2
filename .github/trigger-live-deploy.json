@@ -1,0 +1,6 @@
+{
+  "operation": "deploy_live_update",
+  "deployment_id": "starsboxpvp-live-20270102-v1",
+  "target_file_count": 11,
+  "confirm_non_destructive_scope": true
+}
