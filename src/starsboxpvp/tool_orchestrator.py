@@ -15,7 +15,7 @@ from .diagnostics import diagnose_text
 from .security_gate import OperationRequest, PermissionLevel, SafetyGate
 from .sftp_client import SftpError, SftpReader
 from .redaction import redact_text
-from .rcon_client import RconClient
+from .rcon_client import RconClient\nfrom .action_proposals import ProposalError, build_action_proposal
 
 _MAX_LOG_BYTES = 2 * 1024 * 1024
 _MAX_TOOL_FILE_BYTES = 64 * 1024
@@ -52,7 +52,7 @@ class ReadOnlyToolRouter:
         self._sleep = sleep
 
     def available_tools(self) -> tuple[str, ...]:
-        available = ["server.status"]
+        available = ["server.status", "server.propose_action"]
         if self._rcon is not None:
             available.extend(["server.players", "server.tps", "server.version", "server.plugins", "server.diagnostics"])
         if self._sftp is not None:
@@ -79,6 +79,28 @@ class ReadOnlyToolRouter:
             self._require_read("status")
             return ToolResult(tool, {"rcon_configured": self._rcon is not None,
                                      "sftp_configured": self._sftp is not None}).to_dict()
+
+        if tool == "server.propose_action":
+            if "action" not in args or not isinstance(args.get("action"), str):
+                raise ToolDispatchError("server.propose_action requires an action name")
+            if set(args) - {"action", "message", "value", "rule", "enabled", "player"}:
+                raise ToolDispatchError("proposal contains unsupported fields")
+            action = args["action"]
+            proposal_args = {key: value for key, value in args.items() if key != "action"}
+            if action == "set_gamerule":
+                if "enabled" not in proposal_args or "value" in proposal_args:
+                    raise ToolDispatchError("set_gamerule requires rule and enabled fields")
+                proposal_args["value"] = proposal_args.pop("enabled")
+            self._require_read("propose_action")
+            try:
+                proposal = build_action_proposal(action, proposal_args)
+            except ProposalError as exc:
+                raise ToolDispatchError(str(exc)) from None
+            return {
+                "tool": tool,
+                "mode": "proposal-only",
+                "data": proposal.to_dict(),
+            }
 
         if tool == "server.diagnostics":
             if args:
