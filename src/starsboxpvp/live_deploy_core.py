@@ -74,7 +74,7 @@ def _atomic_write(sftp, path: str, data: bytes, expected_old: bytes | None) -> N
     parent = PurePosixPath(path).parent.as_posix()
     temp = (PurePosixPath(parent) / (".starsbox-deploy-" + secrets.token_hex(12) + ".tmp")).as_posix()
     try:
-        with sftp.open(temp, "xb") as handle:
+        with sftp.open(temp, "wx") as handle:
             handle.write(data)
             handle.flush()
         chmod = getattr(sftp, "chmod", None)
