@@ -81,6 +81,7 @@ def _load_workflow_event_inputs(event_path: str) -> dict[str, str]:
         "STARSBOX_PROPOSAL_JSON": "proposal_json",
         "STARSBOX_TYPED_APPROVAL_DIGEST": "approval_digest",
         "STARSBOX_MANUAL_APPROVAL_ID": "approval_id",
+        "STARSBOX_REVIEWED_COMMAND": "reviewed_command",
         "STARSBOX_CONFIRM_APPLY": "confirm_apply",
     }
     return {
@@ -111,6 +112,9 @@ def run_from_env(
     proposal = _load_proposal(source.get("STARSBOX_PROPOSAL_JSON", ""))
     digest = str(source.get("STARSBOX_TYPED_APPROVAL_DIGEST", "")).strip()
     approval_id = str(source.get("STARSBOX_MANUAL_APPROVAL_ID", "")).strip()
+    reviewed_command = str(source.get("STARSBOX_REVIEWED_COMMAND", "")).strip()
+    if not reviewed_command or reviewed_command != proposal.get("command_preview"):
+        raise ApprovedActionConfigError("reviewed command does not match the proposal preview")
     if not _DIGEST_PATTERN.fullmatch(digest):
         raise ApprovedActionConfigError("typed approval digest is invalid")
     if not _APPROVAL_PATTERN.fullmatch(approval_id):
