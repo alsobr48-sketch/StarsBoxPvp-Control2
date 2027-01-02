@@ -96,7 +96,7 @@ jobs:
           set -euo pipefail
           REQUEST_MODE="$(head -n 1 .github/trigger-gemini-readonly.txt)"
           case "$REQUEST_MODE" in
-            RCON_DIAGNOSTICS_DIRECT|SFTP_LOG_DIAGNOSTICS_DIRECT|SFTP_BEDROCK_JAVA_DIAGNOSTICS_DIRECT|SFTP_JAVA_WARNING_DIAGNOSTICS_DIRECT|FULL_SERVER_DIAGNOSTICS_DIRECT|SFTP_PLUGIN_INVENTORY_DIRECT|SFTP_PLUGIN_FILES_DIRECT|SFTP_BOX_CONFIGS_DIRECT|GEMINI_HEALTH_CHECK) ;;
+            RCON_DIAGNOSTICS_DIRECT|SFTP_LOG_DIAGNOSTICS_DIRECT|SFTP_BEDROCK_JAVA_DIAGNOSTICS_DIRECT|SFTP_JAVA_WARNING_DIAGNOSTICS_DIRECT|FULL_SERVER_DIAGNOSTICS_DIRECT|SFTP_PLUGIN_INVENTORY_DIRECT|SFTP_PLUGIN_FILES_DIRECT|SFTP_BOX_CONFIGS_DIRECT|SFTP_GEYSER_RESOURCES_DIRECT|GEMINI_HEALTH_CHECK) ;;
             *) REQUEST_MODE="GEMINI_ASK" ;;
           esac
           echo "mode=$REQUEST_MODE" >> "$GITHUB_OUTPUT"
@@ -194,6 +194,41 @@ jobs:
               echo "READ_FAILED_FOR_SELECTED_PATH; continuing with the next allowlisted file."
             fi
           done
+      - name: Run ChatGPT-triggered direct Geyser resource directory inventory
+        if: github.event_name == 'push' && steps.chatgpt_request.outputs.mode == 'SFTP_GEYSER_RESOURCES_DIRECT'
+        env:
+          MC_SFTP_HOST: ${{ vars.MC_SFTP_HOST }}
+          MC_SFTP_PORT: ${{ vars.MC_SFTP_PORT }}
+          MC_SFTP_USERNAME: ${{ vars.MC_SFTP_USERNAME }}
+          MC_SFTP_HOST_KEY_SHA256: ${{ steps.sftp_host_key_pin.outputs.sha256 }}
+          MC_SFTP_PASSWORD: ${{ secrets.MC_SFTP_PASSWORD }}
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import json, os
+          from starsboxpvp.sftp_paramiko import ParamikoSftpTransport
+          from starsboxpvp.sftp_client import SftpReader
+          transport = ParamikoSftpTransport(
+              host=os.environ['MC_SFTP_HOST'],
+              port=int(os.environ['MC_SFTP_PORT']),
+              username=os.environ['MC_SFTP_USERNAME'],
+              password=os.environ['MC_SFTP_PASSWORD'],
+              expected_host_key_fingerprint=os.environ['MC_SFTP_HOST_KEY_SHA256'],
+              timeout=10,
+          )
+          try:
+              transport.connect()
+              reader = SftpReader(transport)
+              for path in ('plugins/Geyser-Spigot/packs', 'plugins/Geyser-Spigot/custom_mappings'):
+                  try:
+                      entries = reader.list_directory(path)
+                      safe = [{'name': e.path[:128], 'size': e.size, 'directory': e.is_directory, 'symlink': e.is_symlink} for e in entries]
+                      print(json.dumps({'path': path, 'entries': safe}, ensure_ascii=False))
+                  except Exception as exc:
+                      print(json.dumps({'path': path, 'error': type(exc).__name__}))
+          finally:
+              transport.close()
+          PY
       - name: Run ChatGPT-triggered combined full server diagnostic
         if: github.event_name == 'push' && steps.chatgpt_request.outputs.mode == 'FULL_SERVER_DIAGNOSTICS_DIRECT'
         env:
@@ -248,7 +283,7 @@ jobs:
             python -m starsboxpvp.readonly_server --tool "${{ github.event.inputs.tool }}"
           fi
       - name: Check outbound Google API connectivity
-        if: (github.event_name == 'push' && steps.chatgpt_request.outputs.mode != 'RCON_DIAGNOSTICS_DIRECT' && steps.chatgpt_request.outputs.mode != 'SFTP_LOG_DIAGNOSTICS_DIRECT' && steps.chatgpt_request.outputs.mode != 'SFTP_BEDROCK_JAVA_DIAGNOSTICS_DIRECT' && steps.chatgpt_request.outputs.mode != 'SFTP_JAVA_WARNING_DIAGNOSTICS_DIRECT' && steps.chatgpt_request.outputs.mode != 'FULL_SERVER_DIAGNOSTICS_DIRECT' && steps.chatgpt_request.outputs.mode != 'SFTP_PLUGIN_INVENTORY_DIRECT' && steps.chatgpt_request.outputs.mode != 'SFTP_PLUGIN_FILES_DIRECT' && steps.chatgpt_request.outputs.mode != 'SFTP_BOX_CONFIGS_DIRECT') || github.event.inputs.tool == 'ai.ask'
+        if: (github.event_name == 'push' && steps.chatgpt_request.outputs.mode != 'RCON_DIAGNOSTICS_DIRECT' && steps.chatgpt_request.outputs.mode != 'SFTP_LOG_DIAGNOSTICS_DIRECT' && steps.chatgpt_request.outputs.mode != 'SFTP_BEDROCK_JAVA_DIAGNOSTICS_DIRECT' && steps.chatgpt_request.outputs.mode != 'SFTP_JAVA_WARNING_DIAGNOSTICS_DIRECT' && steps.chatgpt_request.outputs.mode != 'FULL_SERVER_DIAGNOSTICS_DIRECT' && steps.chatgpt_request.outputs.mode != 'SFTP_PLUGIN_INVENTORY_DIRECT' && steps.chatgpt_request.outputs.mode != 'SFTP_PLUGIN_FILES_DIRECT' && steps.chatgpt_request.outputs.mode != 'SFTP_BOX_CONFIGS_DIRECT' && steps.chatgpt_request.outputs.mode != 'SFTP_GEYSER_RESOURCES_DIRECT') || github.event.inputs.tool == 'ai.ask'
         run: |
           python - <<'PY'
           import socket
@@ -288,7 +323,7 @@ jobs:
               sys.exit(26)
           PY
       - name: Run Gemini read-only assistant
-        if: (github.event_name == 'push' && steps.chatgpt_request.outputs.mode != 'RCON_DIAGNOSTICS_DIRECT' && steps.chatgpt_request.outputs.mode != 'SFTP_LOG_DIAGNOSTICS_DIRECT' && steps.chatgpt_request.outputs.mode != 'SFTP_BEDROCK_JAVA_DIAGNOSTICS_DIRECT' && steps.chatgpt_request.outputs.mode != 'SFTP_JAVA_WARNING_DIAGNOSTICS_DIRECT' && steps.chatgpt_request.outputs.mode != 'FULL_SERVER_DIAGNOSTICS_DIRECT' && steps.chatgpt_request.outputs.mode != 'SFTP_PLUGIN_INVENTORY_DIRECT' && steps.chatgpt_request.outputs.mode != 'SFTP_PLUGIN_FILES_DIRECT' && steps.chatgpt_request.outputs.mode != 'SFTP_BOX_CONFIGS_DIRECT') || github.event.inputs.tool == 'ai.ask'
+        if: (github.event_name == 'push' && steps.chatgpt_request.outputs.mode != 'RCON_DIAGNOSTICS_DIRECT' && steps.chatgpt_request.outputs.mode != 'SFTP_LOG_DIAGNOSTICS_DIRECT' && steps.chatgpt_request.outputs.mode != 'SFTP_BEDROCK_JAVA_DIAGNOSTICS_DIRECT' && steps.chatgpt_request.outputs.mode != 'SFTP_JAVA_WARNING_DIAGNOSTICS_DIRECT' && steps.chatgpt_request.outputs.mode != 'FULL_SERVER_DIAGNOSTICS_DIRECT' && steps.chatgpt_request.outputs.mode != 'SFTP_PLUGIN_INVENTORY_DIRECT' && steps.chatgpt_request.outputs.mode != 'SFTP_PLUGIN_FILES_DIRECT' && steps.chatgpt_request.outputs.mode != 'SFTP_BOX_CONFIGS_DIRECT' && steps.chatgpt_request.outputs.mode != 'SFTP_GEYSER_RESOURCES_DIRECT') || github.event.inputs.tool == 'ai.ask'
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
