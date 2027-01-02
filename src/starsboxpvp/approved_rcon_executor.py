@@ -128,10 +128,10 @@ class ApprovedRconExecutor:
             self._client.close()
         response_bytes = response.encode("utf-8", errors="replace")
         return {
-            "executed": True,
+            "command_sent": True,
             "proposal_id": proposal["proposal_id"],
             "action": action,
-            "command_response_received": True,
+            "rcon_response_received": True,
             "command_response_characters": len(response),
             "command_response_sha256": hashlib.sha256(response_bytes).hexdigest(),
             "command_response_content_withheld": True,
