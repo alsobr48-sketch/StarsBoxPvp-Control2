@@ -63,8 +63,23 @@ class ReadOnlyRouterTests(unittest.TestCase):
         self.router = ReadOnlyToolRouter(gate=SafetyGate(), rcon=self.rcon, sftp=self.sftp)
 
     def test_fixed_tool_inventory(self):
-        self.assertEqual(len(self.router.available_tools()), 13)
+        self.assertEqual(len(self.router.available_tools()), 14)
         self.assertNotIn("server.execute", self.router.available_tools())
+
+    def test_admin_action_returns_proposal_only_and_never_calls_rcon(self):
+        result = self.router.dispatch(
+            "server.propose_action", {"action": "set_weather", "value": "rain"}
+        )
+        self.assertEqual(result["mode"], "proposal-only")
+        self.assertEqual(result["data"]["command_preview"], "weather rain")
+        self.assertTrue(result["data"]["approval_required"])
+        self.assertFalse(result["data"]["executed"])
+        self.assertEqual(self.rcon.commands, [])
+
+    def test_admin_action_rejects_unallowlisted_console_commands(self):
+        with self.assertRaises(ToolDispatchError):
+            self.router.dispatch("server.propose_action", {"action": "stop"})
+        self.assertEqual(self.rcon.commands, [])
 
     def test_players_result_exposes_count_without_names(self):
         result = self.router.dispatch("server.players")
