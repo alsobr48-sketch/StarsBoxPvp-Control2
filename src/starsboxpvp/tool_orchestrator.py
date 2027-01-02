@@ -137,6 +137,11 @@ class ReadOnlyToolRouter:
                 normalized_path = validate_config_edit_path(args["path"])
                 normalized_path = self._sftp.validate_path(normalized_path).as_posix()
                 self._require_read("propose_config_edit", path=normalized_path)
+                metadata = self._sftp.stat(normalized_path)
+                if metadata.is_directory is not False or metadata.size is None:
+                    raise ToolDispatchError("target must be a regular file with a known size")
+                if not 1 <= metadata.size <= 64 * 1024:
+                    raise ToolDispatchError("plugin config file must be between 1 byte and 64 KiB")
                 original_content = self._sftp.read_file(normalized_path)
                 proposal = build_config_edit_proposal(
                     normalized_path,
