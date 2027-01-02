@@ -8,6 +8,11 @@ from typing import Any
 from . import live_deploy_core as core
 
 
+def _same_content(old: bytes | None, new: bytes) -> bool:
+    """Avoid rewriting live targets whose exact content already matches."""
+    return old is not None and core.sha256(old) == core.sha256(new)
+
+
 def apply(workdir: Path, backup_path: Path) -> dict[str, Any]:
     backup = core._decrypt_backup(backup_path)
     plan, staged = core._load_and_verify_plan(workdir, backup)
@@ -34,6 +39,8 @@ def apply(workdir: Path, backup_path: Path) -> dict[str, Any]:
             path = item["path"]
             old = backup[path]
             new = staged[path]
+            if _same_content(old, new):
+                continue
             changed.append((path, old, new))
             core._atomic_write(sftp, path, new, expected_old=old)
         verified = {}
@@ -65,8 +72,11 @@ def apply(workdir: Path, backup_path: Path) -> dict[str, Any]:
         if failures:
             raise core.DeployError("deployment failed; automatic rollback could not be verified for one or more changed targets; encrypted artifact retained") from None
         if isinstance(exc, core.DeployError):
-            raise core.DeployError(str(exc) + "; previously changed targets were rolled back and hash-verified") from None
-        raise core.DeployError("deployment failed; previously changed targets were rolled back and hash-verified") from None
+            detail = str(exc)
+        else:
+            # Keep the operational exception class visible without leaking connection secrets.
+            detail = f"underlying SFTP/runtime exception: {type(exc).__name__}"
+        raise core.DeployError(detail + "; previously changed targets were rolled back and hash-verified") from None
     finally:
         transport.close()
 
