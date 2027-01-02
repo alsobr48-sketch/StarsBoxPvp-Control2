@@ -1,0 +1,129 @@
+name: "StarsBoxPvp — Manually approved RCON action"
+
+on:
+  workflow_dispatch:
+    inputs:
+      proposal_json:
+        description: "Paste the complete proposals[0] JSON object returned by StarsAgent."
+        required: true
+        type: string
+      approval_digest:
+        description: "Paste the exact 64-character approval_digest from that proposal."
+        required: true
+        type: string
+      reviewed_command:
+        description: "Re-enter the exact command_preview shown by StarsAgent."
+        required: true
+        type: string
+      approval_id:
+        description: "Type the exact APR-... manual approval ID shown by StarsAgent."
+        required: true
+        type: string
+      confirm_apply:
+        description: "Explicitly confirm execution of the exact reviewed proposal."
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: starsboxpvp-approved-rcon-action
+  cancel-in-progress: false
+
+jobs:
+  approved_action:
+    name: Validate and execute one manually approved typed action
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      PYTHONPATH: src
+    steps:
+      - name: Require the default branch
+        env:
+          SELECTED_REF: ${{ github.ref }}
+        run: |
+          set -euo pipefail
+          if [[ "$SELECTED_REF" != "refs/heads/main" ]]; then
+            echo "This execution workflow is restricted to the main branch."
+            exit 1
+          fi
+
+      - name: Refuse execution without the explicit confirmation checkbox
+        if: inputs.confirm_apply != true
+        run: |
+          echo "No RCON command was executed. The explicit confirmation checkbox is false."
+
+      - name: Download repository files through GitHub API
+        env:
+          GH_TOKEN: "${{ github.token }}"
+          SOURCE_REF: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import base64, json, os
+          from pathlib import Path, PurePosixPath
+          from urllib.parse import quote
+          from urllib.request import Request, urlopen
+
+          repo = os.environ["GITHUB_REPOSITORY"]
+          ref = os.environ["SOURCE_REF"]
+          credential = os.environ["GH_TOKEN"]
+          api = f"https://api.github.com/repos/{repo}"
+
+          def get(path):
+              request = Request(api + path, headers={
+                  "Accept": "application/vnd.github+json",
+                  "Authorization": f"Bearer {credential}",
+                  "X-GitHub-Api-Version": "2022-11-28",
+              })
+              with urlopen(request, timeout=30) as response:
+                  return json.load(response)
+
+          ref_data = get("/git/ref/heads/" + quote(ref, safe="/"))
+          commit = get("/git/commits/" + ref_data["object"]["sha"])
+          tree = get("/git/trees/" + commit["tree"]["sha"] + "?recursive=1")
+          if tree.get("truncated"):
+              raise SystemExit("Refusing truncated repository tree")
+
+          root = Path(os.environ["GITHUB_WORKSPACE"]).resolve()
+          for item in tree["tree"]:
+              if item["type"] != "blob":
+                  continue
+              relative = PurePosixPath(item["path"])
+              if relative.is_absolute() or ".." in relative.parts:
+                  raise SystemExit("Unsafe repository path")
+              destination = (root / Path(*relative.parts)).resolve()
+              if root not in destination.parents:
+                  raise SystemExit("Repository path escapes workspace")
+              blob = get("/git/blobs/" + item["sha"])
+              destination.parent.mkdir(parents=True, exist_ok=True)
+              destination.write_bytes(base64.b64decode(blob["content"]))
+              if item.get("mode") == "100755":
+                  destination.chmod(0o755)
+          print("Repository source loaded.")
+          PY
+
+      - name: Set up Python
+        if: inputs.confirm_apply == true
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Install pinned dependencies
+        if: inputs.confirm_apply == true
+        run: |
+          set -euo pipefail
+          python -m pip install -r requirements-dev.txt
+          python -m pip check
+
+      - name: Execute exactly one manually approved RCON proposal
+        if: inputs.confirm_apply == true && github.ref == 'refs/heads/main'
+        env:
+          MC_RCON_HOST: ${{ vars.MC_RCON_HOST }}
+          MC_RCON_PORT: ${{ vars.MC_RCON_PORT }}
+          MC_RCON_PASSWORD: ${{ secrets.MC_RCON_PASSWORD }}
+        run: |
+          set -euo pipefail
+          python -m starsboxpvp.approved_rcon_action

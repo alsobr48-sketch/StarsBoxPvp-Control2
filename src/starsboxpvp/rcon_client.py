@@ -1,19 +1,9 @@
-"""Source-RCON client with a strict read-only command allowlist.
+"""Source-RCON transport with a read-only public API and a private packet primitive.
 
-Protocol (little-endian): ``int32 size | int32 id | int32 type |
-payload bytes + NUL + empty-string NUL``. Auth uses type 3, commands
-type 2, a trailing empty command packet acts as an end-of-response
-sentinel so multi-packet replies terminate deterministically.
-
-Only exact, argument-free commands from :data:`ALLOWED_COMMANDS` are
-accepted. Everything else — including dangerous verbs, unknown
-commands, arguments, chaining characters, and control characters —
-is rejected *before* any network traffic.
-
-Paper 1.21.11 basis for the allowlist: ``list``, ``tps``, ``version``
-and ``plugins`` are standard Bukkit/Paper console commands. They have
-not been exercised against the production server in this mission (by
-design); the local mock server verifies protocol handling instead.
+The public `execute_readonly` method accepts only exact, argument-free
+commands from `ALLOWED_COMMANDS`. A private packet sender is reserved for
+the separate approved executor, which rebuilds a typed action from the
+proposal catalog and passes the SafetyGate before connecting.
 """
 
 from __future__ import annotations
@@ -224,11 +214,26 @@ class RconClient:
     def execute_readonly(self, command: str) -> str:
         """Validate, then run one allowlisted command. No args allowed."""
         normalized = validate_command(command)  # before any network use
+        return self._execute_packet_command(normalized)
+
+    def _execute_packet_command(self, command: str) -> str:
+        """Send one already-validated command through the Source-RCON packet layer.
+
+        This private primitive is shared only with the separately gated typed
+        admin executor. It is not exposed through the read-only CLI or Gemini
+        tool declarations.
+        """
+        if not isinstance(command, str) or not command or len(command.encode("utf-8")) > 512:
+            raise CommandNotAllowedError("validated RCON command is invalid")
+        if any(ord(ch) < 0x20 or ord(ch) == 0x7F for ch in command):
+            raise CommandNotAllowedError("RCON command contains control characters")
+        if any(ch in command for ch in (";", "\\", "`", "\x00")):
+            raise CommandNotAllowedError("RCON command contains a command separator")
         if self._sock is None or self._reader is None:
             raise RconError("client is not connected")
         command_id = self._new_id()
         sentinel_id = self._new_id()
-        self._sock.sendall(encode_packet(command_id, _PACKET_COMMAND, normalized))
+        self._sock.sendall(encode_packet(command_id, _PACKET_COMMAND, command))
         self._sock.sendall(encode_packet(sentinel_id, _PACKET_COMMAND, ""))
         parts: list[str] = []
         total = 0
