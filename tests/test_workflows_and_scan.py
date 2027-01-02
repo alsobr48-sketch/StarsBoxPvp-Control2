@@ -237,6 +237,35 @@ class WorkflowContractTests(unittest.TestCase):
         self.assertNotIn("RCON", text)
         self.assertIn("contents: read", text)
 
+    def test_approved_rcon_workflow_requires_manual_digest_and_confirmation(self):
+        text = read(".github/workflows/approved-rcon-action.yml")
+        self.assertIn("workflow_dispatch:", text)
+        self.assertIn("confirm_apply:", text)
+        self.assertIn("default: false", text)
+        self.assertIn("proposal_json:", text)
+        self.assertIn("approval_digest:", text)
+        self.assertIn("approval_id:", text)
+        self.assertIn("contents: read", text)
+        self.assertIn("timeout-minutes: 5", text)
+        self.assertIn("runs-on: ubuntu-latest", text)
+        self.assertIn("inputs.confirm_apply == true", text)
+        self.assertIn("github.ref == 'refs/heads/main'", text)
+        self.assertIn("secrets.MC_RCON_PASSWORD", text)
+        self.assertIn("vars.MC_RCON_HOST", text)
+        self.assertIn("python -m starsboxpvp.approved_rcon_action", text)
+        self.assertNotIn("secrets.MC_SFTP_PASSWORD", text)
+        self.assertNotIn("GEMINI_API_KEY", text)
+        self.assertNotIn("contents: write", text)
+        rcon_step = text.split("- name: Execute exactly one manually approved RCON proposal", 1)[1]
+        self.assertIn("secrets.MC_RCON_PASSWORD", rcon_step)
+        self.assertNotIn("MC_SFTP_PASSWORD", rcon_step)
+        self.assertNotIn("GEMINI_API_KEY", rcon_step)
+
+    def test_approved_rcon_executor_is_not_added_to_readonly_workflow(self):
+        text = read(".github/workflows/readonly-server-manual.yml")
+        self.assertNotIn("approved_rcon_action", text)
+        self.assertNotIn("execute_rcon_command", text)
+
     def test_yaml_workflows_parse_when_pyyaml_available(self):
         try:
             import yaml
