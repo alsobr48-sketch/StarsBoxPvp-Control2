@@ -122,6 +122,7 @@ class ApprovedRconActionCliTests(unittest.TestCase):
                 "proposal_json": json.dumps(self.proposal),
                 "approval_digest": self.proposal["approval_digest"],
                 "approval_id": self.proposal["approval_id"],
+                "reviewed_command": self.proposal["command_preview"],
                 "confirm_apply": True,
             }
         }
