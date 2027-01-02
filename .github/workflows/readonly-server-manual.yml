@@ -185,12 +185,14 @@ jobs:
         run: |
           set -euo pipefail
           for selected_path in \
-            plugins/StarsBoxPvp/config.yml \
+            server.properties \
             plugins/Geyser-Spigot/config.yml \
             plugins/FloodPass/config.yml \
-            server.properties; do
+            plugins/StarsBoxPvp/config.yml; do
             echo "===== READ-ONLY CONFIG: ${selected_path} ====="
-            python -m starsboxpvp.readonly_server --tool server.read_file --path "${selected_path}"
+            if ! python -m starsboxpvp.readonly_server --tool server.read_file --path "${selected_path}"; then
+              echo "READ_FAILED_FOR_SELECTED_PATH; continuing with the next allowlisted file."
+            fi
           done
       - name: Run ChatGPT-triggered combined full server diagnostic
         if: github.event_name == 'push' && steps.chatgpt_request.outputs.mode == 'FULL_SERVER_DIAGNOSTICS_DIRECT'
