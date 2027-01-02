@@ -1,1 +1,2 @@
 SFTP_BOX_CONFIGS_DIRECT
+# retry after read-failure continuation fix
