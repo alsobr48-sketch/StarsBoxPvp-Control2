@@ -25,6 +25,7 @@ class ActionProposalTests(unittest.TestCase):
         data = proposal.to_dict()
         self.assertEqual(data["command_preview"], "say Server maintenance at 18:00")
         self.assertEqual(data["action"], "broadcast")
+        self.assertEqual(data["approval_id"], "APR-" + data["approval_digest"][:12].upper())
         self.assertTrue(data["approval_required"])
         self.assertFalse(data["executed"])
         self.assertEqual(data["execution_status"], "not_executed")
