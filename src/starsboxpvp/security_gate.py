@@ -60,6 +60,7 @@ class OperationRequest:
     content_verified: bool = False
     manual_approval_id: str | None = None
     post_check: str | None = None
+    rcon_action_verified: bool = False
 
 
 @dataclass(frozen=True)
@@ -184,7 +185,21 @@ class SafetyGate:
                 reasons.append("manual approval id does not match the gate approval id")
             if request.path is None:
                 reasons.append("APPLY operations require an explicit path")
-            if not request.backup_verified:
+            if request.operation == "execute_rcon_command":
+                allowed_rcon_paths = {
+                    "rcon/broadcast",
+                    "rcon/set_difficulty",
+                    "rcon/set_weather",
+                    "rcon/set_time",
+                    "rcon/set_gamerule",
+                    "rcon/whitelist_add",
+                    "rcon/whitelist_remove",
+                }
+                if request.path not in allowed_rcon_paths:
+                    reasons.append("RCON APPLY path is not on the typed action allowlist")
+                if not request.rcon_action_verified:
+                    reasons.append("RCON APPLY requires a verified typed proposal")
+            elif not request.backup_verified:
                 reasons.append("APPLY requires a verified backup of the previous state")
             if not request.content_verified:
                 reasons.append("APPLY requires verified new content")
