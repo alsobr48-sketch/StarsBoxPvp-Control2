@@ -244,6 +244,7 @@ class WorkflowContractTests(unittest.TestCase):
         self.assertIn("default: false", text)
         self.assertIn("proposal_json:", text)
         self.assertIn("approval_digest:", text)
+        self.assertIn("reviewed_command:", text)
         self.assertIn("approval_id:", text)
         self.assertIn("contents: read", text)
         self.assertIn("timeout-minutes: 5", text)
