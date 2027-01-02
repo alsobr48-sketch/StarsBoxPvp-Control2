@@ -63,6 +63,8 @@ class ActionProposalTests(unittest.TestCase):
         with self.assertRaises(ProposalError):
             build_action_proposal("broadcast", {"message": "x" * 241}, now=self.now)
         with self.assertRaises(ProposalError):
+            build_action_proposal("broadcast", {"message": "😀" * 200}, now=self.now)
+        with self.assertRaises(ProposalError):
             build_action_proposal(
                 "broadcast", {"message": "hello", "extra": "unexpected"}, now=self.now
             )
