@@ -17,6 +17,7 @@ from .sftp_client import SftpError, SftpReader
 from .redaction import redact_text
 from .rcon_client import RconClient
 from .action_proposals import ProposalError, build_action_proposal
+from .config_edit_proposals import ConfigEditProposalError, build_config_edit_proposal
 
 _MAX_LOG_BYTES = 2 * 1024 * 1024
 _MAX_TOOL_FILE_BYTES = 64 * 1024
@@ -60,7 +61,7 @@ class ReadOnlyToolRouter:
             available.extend(["server.latest_log_diagnostics",
                               "server.plugin_files", "server.read_file",
                               "server.bedrock_java_diagnostics",
-                              "server.java_warning_diagnostics",
+                              "server.java_warning_diagnostics", "server.propose_config_edit",
                               "server.plugin_inventory"])
         if self._rcon is not None and self._sftp is not None:
             available.append("server.full_diagnostics")
@@ -101,6 +102,52 @@ class ReadOnlyToolRouter:
                 "tool": tool,
                 "mode": "proposal-only",
                 "data": proposal.to_dict(),
+            }
+
+        if tool == "server.propose_config_edit":
+            if self._sftp is None:
+                raise ToolDispatchError("SFTP reader is not configured")
+            required = {"path", "key_path"}
+            value_fields = {"value_string", "value_boolean", "value_number"} & set(args)
+            if not required.issubset(args) or set(args) != required | value_fields:
+                raise ToolDispatchError(
+                    "server.propose_config_edit requires path, key_path, and exactly one typed value field"
+                )
+            if len(value_fields) != 1:
+                raise ToolDispatchError("exactly one typed value field is required")
+            if not isinstance(args["path"], str) or not isinstance(args["key_path"], str):
+                raise ToolDispatchError("path and key_path must be text")
+            value_field = next(iter(value_fields))
+            value = args[value_field]
+            expected_type = {
+                "value_string": str,
+                "value_boolean": bool,
+                "value_number": (int, float),
+            }[value_field]
+            if isinstance(expected_type, tuple):
+                valid_value = type(value) in expected_type
+            else:
+                valid_value = type(value) is expected_type
+            if not valid_value:
+                raise ToolDispatchError("typed value does not match its declared field")
+            try:
+                normalized_path = self._sftp.validate_path(args["path"]).as_posix()
+                self._require_read("propose_config_edit", path=normalized_path)
+                original_content = self._sftp.read_file(normalized_path)
+                proposal = build_config_edit_proposal(
+                    normalized_path,
+                    original_content,
+                    args["key_path"],
+                    value,
+                )
+            except ConfigEditProposalError as exc:
+                raise ToolDispatchError(str(exc)) from None
+            except SftpError as exc:
+                raise ToolDispatchError("SFTP config read was rejected or failed safely") from exc
+            return {
+                "tool": tool,
+                "mode": "proposal-only",
+                "data": proposal,
             }
 
         if tool == "server.diagnostics":
