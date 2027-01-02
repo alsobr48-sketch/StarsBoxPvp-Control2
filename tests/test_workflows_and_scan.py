@@ -261,6 +261,19 @@ class WorkflowContractTests(unittest.TestCase):
         self.assertNotIn("MC_SFTP_PASSWORD", rcon_step)
         self.assertNotIn("GEMINI_API_KEY", rcon_step)
 
+    def test_approved_rcon_workflow_does_not_expose_proposal_values_in_step_env(self):
+        text = read(".github/workflows/approved-rcon-action.yml")
+        self.assertNotIn("STARSBOX_PROPOSAL_JSON:", text)
+        self.assertNotIn("STARSBOX_TYPED_APPROVAL_DIGEST:", text)
+        self.assertNotIn("STARSBOX_MANUAL_APPROVAL_ID:", text)
+        self.assertNotIn("STARSBOX_CONFIRM_APPLY:", text)
+        self.assertIn("GITHUB_EVENT_PATH", read("src/starsboxpvp/approved_rcon_action.py"))
+        execution = text.split("- name: Execute exactly one manually approved RCON proposal", 1)[1]
+        self.assertIn("secrets.MC_RCON_PASSWORD", execution)
+        self.assertNotIn("inputs.proposal_json", execution)
+        self.assertNotIn("inputs.approval_digest", execution)
+        self.assertNotIn("inputs.approval_id", execution)
+
     def test_approved_rcon_executor_is_not_added_to_readonly_workflow(self):
         text = read(".github/workflows/readonly-server-manual.yml")
         self.assertNotIn("approved_rcon_action", text)
