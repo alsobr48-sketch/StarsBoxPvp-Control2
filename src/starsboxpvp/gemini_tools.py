@@ -360,18 +360,18 @@ class GeminiReadOnlyAgent:
                         "model": self.model,
                         "mode": "proposal-only",
                         "answer": (
-                            "أعددت اقتراح تعديل إعداد عبر SFTP ولم أكتب أي ملف.\\n"
-                            f"الملف: {proposal_data.get('path')}\\n"
-                            f"المفتاح: {proposal_data.get('key_path')}\\n"
-                            f"القيمة المقترحة: {proposal_data.get('value')}\\n"
-                            f"SHA-256 الحالي: {proposal_data.get('original_sha256')}\\n"
-                            f"SHA-256 المقترح: {proposal_data.get('proposed_sha256')}\\n"
-                            f"معرّف الاقتراح: {proposal_data.get('proposal_id')}\\n"
-                            f"رمز الموافقة: {proposal_data.get('approval_id')}\\n"
-                            f"بصمة الموافقة: {proposal_data.get('approval_digest')}\\n"
-                            f"تنتهي الصلاحية: {proposal_data.get('expires_at')}\\n"
-                            "المعاينة (قد تتغير تعليقات/تنسيقات YAML):\\n"
-                            f"{proposal_data.get('diff_preview', '')}\\n"
+                            "أعددت اقتراح تعديل إعداد عبر SFTP ولم أكتب أي ملف.\n"
+                            f"الملف: {proposal_data.get('path')}\n"
+                            f"المفتاح: {proposal_data.get('key_path')}\n"
+                            f"القيمة المقترحة: {proposal_data.get('value')}\n"
+                            f"SHA-256 الحالي: {proposal_data.get('original_sha256')}\n"
+                            f"SHA-256 المقترح: {proposal_data.get('proposed_sha256')}\n"
+                            f"معرّف الاقتراح: {proposal_data.get('proposal_id')}\n"
+                            f"رمز الموافقة: {proposal_data.get('approval_id')}\n"
+                            f"بصمة الموافقة: {proposal_data.get('approval_digest')}\n"
+                            f"تنتهي الصلاحية: {proposal_data.get('expires_at')}\n"
+                            "المعاينة (قد تتغير تعليقات/تنسيقات YAML):\n"
+                            f"{proposal_data.get('diff_preview', '')}\n"
                             "لم يحدث أي اتصال كتابة أو تطبيق على السيرفر."
                         ),
                         "proposals": [proposal_data],
