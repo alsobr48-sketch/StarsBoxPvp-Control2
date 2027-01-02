@@ -20,7 +20,7 @@
 | تصنيف فشل الاتصال (DNS/رفض/مهلة/إعداد) + زمن استجابة + سجل محدود + كبت تنبيهات | ✅ |
 | تشخيص سجلات Minecraft مصنّفة (Java/Paper/Plugins/Geyser/Permissions/Config/Connection/Memory) | ✅ على ملفات يزوّدها المشغّل |
 | Gemini Planner المحلي الاستشاري | ✅ منفصل عن الوكيل الحي؛ يرسل نتائج سجل محلي فقط |
-| Gemini Function Calling عبر GitHub Actions | ✅ اختبار حي ناجح باستخدام `gemini-3.8-flash` وأداة التشخيص المجمّعة |
+| Gemini Function Calling عبر GitHub Actions | ✅ قراءة حية + إعداد اقتراحات إدارية منظّمة بموافقة يدوية؛ لا تنفيذ تلقائي |
 | SFTP آمن: قارئ فقط + سياسة مسارات + تثبيت بصمة مضيف + Paramiko | ✅ اتصال MCServerHost حي وقراءة السجل وجرد JARs نجحت |
 | RCON بقائمة قراءة فقط: `list`, `tps`, `version`, `plugins` | ✅ نجاح حي عبر GitHub Actions؛ الأوامر الأربعة تعمل في التشخيص المجمّع |
 | تقرير موحد RCON + SFTP: صحة Paper والسجل وإصدارات الإضافات | ✅ أداة `server.full_diagnostics` نجحت حيًا وعبر اختبارات CI |
@@ -30,7 +30,7 @@
 | بوابة صلاحيات READ ▸ STAGE ▸ APPLY — الافتراضي READ وAPPLY مقفل ضد البيئة والملفات | ✅ |
 | CI عند Push/PR: اختبارات + YAML + مسح أسرار | ✅ |
 
-حدود التحكم الحالية: RCON مصادق عليه للقراءة فقط عبر الأوامر الأربعة المسموحة؛ لا يوجد shell أو RCON حر،
+حدود التحكم الحالية: RCON الفعلي مصادق عليه للقراءة فقط عبر الأوامر الأربعة المسموحة؛ يستطيع Gemini إعداد اقتراحات لأوامر إدارية محددة لكنها لا تُنفذ، ولا يوجد shell أو RCON حر،
 ولا رفع/تعديل/حذف ملفات SFTP، ولا إعادة تشغيل أو تحديث إضافات أو لمس لعالم/بيانات لاعبين أو `/reload`،
 ولا دمج PR تلقائي. الكتابة وAPPLY مقفلتان.
 
@@ -51,14 +51,15 @@ StarsBoxPvp/
 │   ├── connectivity.py                 ← فحص TCP مصنّف + سجل محدود + كبت تنبيهات
 │   ├── monitor.py                      ← CLI المراقبة (يدوي/مجدول ببوابتين)
 │   ├── diagnostics.py                  ← تصنيف سجلات إلى تقارير منظمة
-│   ├── ai_agent.py                     ← تخطيط Gemini استشاري فقط، بلا أدوات تنفيذ
+│   ├── ai_agent.py                     ← تخطيط Gemini استشاري لسجلات محلية
+│   ├── action_proposals.py             ← اقتراح أوامر إدارية محددة ببصمة موافقة؛ لا تنفيذ
 │   ├── security_gate.py                ← READ / STAGE / APPLY(مقفل)
 │   ├── path_policy.py                  ← سياسة مسارات ومنع Traversal
 │   ├── sftp_client.py                  ← SFTP Reader + Writer مقفل + بصمة مضيف
 │   ├── sftp_paramiko.py                ← Transport Paramiko مع تثبيت مفتاح المضيف (اتصال حي ناجح)
 │   ├── rcon_client.py                  ← RCON ببروتوكول كامل وقائمة بيضاء
 │   ├── gemini_tools.py                 ← Gemini Function Calling للقراءة فقط
-│   ├── tool_orchestrator.py            ← موجّه RCON/SFTP ثابت ومحدود
+│   ├── tool_orchestrator.py            ← موجّه RCON/SFTP ثابت ومحدود + اقتراحات إدارية فقط
 │   ├── readonly_server.py              ← مدخل CLI/Workflow للقراءة الحية
 │   ├── backup_manager.py               ← نسخ محلي SHA-256 + تحقق + استعادة آمنة
 │   ├── remote_plugin_backup.py         ← SFTP read-only + نسخة Plugins مشفّرة AES-256-GCM
@@ -195,7 +196,8 @@ PYTHONPATH=src python3 -m starsboxpvp.config_manager diff old.yml new.yml
 
 ## فهرس التوثيق
 
-- [`docs/GEMINI_PLANNER.md`](docs/GEMINI_PLANNER.md) — إعداد مخطط Gemini وحدود استخدامه الاستشاري
+- [`docs/GEMINI_PLANNER.md`](docs/GEMINI_PLANNER.md) — إعداد Gemini للقراءة والتشخيص
+- [`docs/AGENT_MANAGEMENT.md`](docs/AGENT_MANAGEMENT.md) — اقتراحات StarsAgent الإدارية، قائمة الأوامر والموافقة اليدوية
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — المعمارية وحدود الثقة
 - [`docs/SECURITY.md`](docs/SECURITY.md) — قواعد الأمان وبوابة الصلاحيات
 - [`docs/GITHUB_VARIABLES_AND_SECRETS.md`](docs/GITHUB_VARIABLES_AND_SECRETS.md) — كل متغير/سر وخطوات الإعداد
@@ -209,14 +211,10 @@ PYTHONPATH=src python3 -m starsboxpvp.config_manager diff old.yml new.yml
 - [`docs/PHASES.md`](docs/PHASES.md) · [`docs/ROADMAP.md`](docs/ROADMAP.md) — المراحل وما يلزم الخطوة التالية
 - [`reports/AUTONOMOUS_ENGINEERING_REPORT.md`](reports/AUTONOMOUS_ENGINEERING_REPORT.md) — تقرير المهمة والتدقيقين
 
-## الخطوة التالية — نسخة كاملة قبل أي تعديل إنتاجي
+## الخطوة التالية — إكمال StarsAgent
 
-**اكتملت نسخة Plugins المشفّرة** بتاريخ 2 يناير 2027، وتحققنا محليًا من فك تشفيرها واستخراج الملفات الـ113 ومطابقة بصماتها. لكنها لا تشمل العالم أو قواعد البيانات أو بيانات اللاعبين.
+النسخة المشفّرة لملفات Plugins موجودة ومتحقق منها بالفعل. لن نجعل Snapshot/النسخة الكاملة أولوية الآن.
 
-المرحلة الجارية هي النسخة الكاملة:
-1. افتح لوحة MCServerHost وتحقق من ظهور قسم **Snapshots**.
-2. عند توفره، أنشئ Snapshot باسم واضح وانتظر اكتماله؛ لا تضغط Restore لأن ذلك يستبدل ملفات السيرفر الحالية.
-3. إذا لم تتوفر Snapshots في خطتك، سنستخدم نسخة SFTP كاملة بعد إيقاف السيرفر تمامًا.
-4. بعد امتلاك نسخة كاملة، نختبر الاستعادة على سيرفر منفصل قبل فتح أي مسار كتابة على الإنتاج.
+أُضيفت طبقة اقتراحات الأوامر الإدارية: يستطيع Gemini إعداد أمر محدد وإرفاق بصمة موافقة صالحة 30 دقيقة، لكنه لا ينفّذ أي أمر. الخطوة البرمجية التالية هي بناء منفذ تنفيذ منفصل للموافقات اليدوية، مع إبقاء الأوامر خارج القائمة وعمليات الكتابة العامة مقفلة.
 
-راجع [خارطة الطريق](docs/ROADMAP.md)، و[المراحل](docs/PHASES.md)، ودليل [النسخ والتعافي](docs/BACKUP.md).
+راجع [دليل إدارة StarsAgent](docs/AGENT_MANAGEMENT.md) و[خارطة الطريق](docs/ROADMAP.md).

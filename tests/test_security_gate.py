@@ -25,6 +25,12 @@ class SecurityGateTests(unittest.TestCase):
         denied = gate.evaluate(req("stage_edit", PermissionLevel.STAGE, path="x", path_allowed=True, content_verified=True))
         self.assertFalse(denied.allowed)
 
+    def test_non_executing_action_proposals_are_allowed_in_read_mode(self):
+        gate = SafetyGate()
+        decision = gate.evaluate(req("propose_action", PermissionLevel.READ))
+        self.assertTrue(decision.allowed)
+        self.assertFalse(gate.apply_unlocked_in_code)
+
     def test_env_cannot_enable_apply(self):
         gate = SafetyGate.from_env({
             "STARSBOXPVP_PERMISSION_LEVEL": "APPLY",

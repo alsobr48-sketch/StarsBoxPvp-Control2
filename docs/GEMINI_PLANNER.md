@@ -62,3 +62,12 @@ the number of calls are bounded. API credentials are read from `GEMINI_API_KEY` 
 in the `x-goog-api-key` header.
 
 To use the hosted read-only mode, `GEMINI_API_KEY` must be a repository Secret and at least one server service must be configured. It can be launched manually with `ai.ask`; ChatGPT can also start the dedicated read-only diagnostic by updating `.github/trigger-gemini-readonly.txt`. A successful live RCON diagnostic was recorded on 1 January 2027. SFTP production access remains unverified.
+
+
+## اقتراحات StarsAgent الإدارية — proposal-only
+
+أضيفت الدالة `propose_server_action` إلى Gemini Function Calling. وهي تنشئ اقتراحًا فقط عبر `action_proposals.py`، ولا تستخدم RCON أو SFTP لإحداث تغيير.
+
+قائمة الإجراءات محدودة إلى: `broadcast`, `set_difficulty`, `set_weather`, `set_time`, `set_gamerule`, `whitelist_add`, `whitelist_remove`. تُفحص الحقول والقيم وتُرفض أوامر `stop/restart/reload/ban/kick/op/deop` وأي نص RCON حر.
+
+يتضمن الاقتراح معاينة الأمر ورقم `SAP-...` وبصمة SHA-256 ووقت انتهاء بعد 30 دقيقة. يعود دائمًا `executed=false` و`execution_status=not_executed`. التحقق من البصمة والوقت لا ينفذ الإجراء ولا يفتح APPLY؛ يجب بناء مسار تنفيذ مستقل وموافقة بشرية منفصلة. انظر [AGENT_MANAGEMENT.md](AGENT_MANAGEMENT.md).

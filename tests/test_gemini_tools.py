@@ -27,6 +27,19 @@ class FakeRouter:
             return {"tool": name, "mode": "read-only", "data": {"response": "20.0"}}
         if name == "server.read_file":
             return {"tool": name, "mode": "read-only", "data": {"content": "safe"}}
+        if name == "server.propose_action":
+            return {
+                "tool": name, "mode": "proposal-only",
+                "data": {
+                    "proposal_id": "SAP-012345ABCDEF",
+                    "action": "set_weather",
+                    "command_preview": "weather rain",
+                    "approval_digest": "a" * 64,
+                    "approval_required": True,
+                    "executed": False,
+                    "execution_status": "not_executed",
+                },
+            }
         return {"tool": name, "mode": "read-only", "data": {}}
 
 
@@ -77,6 +90,36 @@ class GeminiReadOnlyAgentTests(unittest.TestCase):
         path_tool = next(item for item in agent._declarations()
                          if item["name"] == "read_server_text_file")
         self.assertEqual(path_tool["parameters"]["required"], ["path"])
+
+    def test_server_action_function_is_declared_and_returns_proposal_without_execution(self):
+        router = FakeRouter(("server.propose_action",))
+        agent = GeminiReadOnlyAgent(
+            router, api_key="fake-key",
+            opener=Mock(side_effect=[
+                response([{"functionCall": {
+                    "name": "propose_server_action",
+                    "args": {"action": "set_weather", "value": "rain"},
+                }}]),
+            ]),
+        )
+        declarations = agent._declarations()
+        self.assertEqual({item["name"] for item in declarations}, {"propose_server_action"})
+        schema = declarations[0]["parameters"]
+        self.assertEqual(schema["required"], ["action"])
+        self.assertIn("set_weather", schema["properties"]["action"]["enum"])
+
+        result = agent.ask("Set the weather to rain.")
+        self.assertEqual(
+            router.calls,
+            [("server.propose_action", {"action": "set_weather", "value": "rain"})],
+        )
+        self.assertEqual(result["mode"], "proposal-only")
+        self.assertEqual(result["proposals"][0]["command_preview"], "weather rain")
+        self.assertTrue(result["requires_manual_approval"])
+        self.assertEqual(result["executed_actions"], [])
+        self.assertEqual(agent._opener.call_count, 1)
+        self.assertIn("لم أنفذه", result["answer"])
+        self.assertIn("a" * 64, result["answer"])
 
     def test_combined_diagnostic_function_is_declared_and_routed(self):
         router = FakeRouter(("server.diagnostics",))
