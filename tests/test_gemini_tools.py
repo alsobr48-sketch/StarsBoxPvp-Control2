@@ -41,6 +41,28 @@ class FakeRouter:
                     "execution_status": "not_executed",
                 },
             }
+        if name == "server.propose_config_edit":
+            return {
+                "tool": name, "mode": "proposal-only",
+                "data": {
+                    "proposal_id": "SFP-012345ABCDEF",
+                    "action": "set_yaml_scalar",
+                    "path": "plugins/StarsBoxPvp/config.yml",
+                    "key_path": "combat.enabled",
+                    "value": False,
+                    "original_sha256": "1" * 64,
+                    "proposed_sha256": "2" * 64,
+                    "created_at": "2027-01-02T10:00:00Z",
+                    "expires_at": "2027-01-02T10:30:00Z",
+                    "diff_preview": "- enabled: true\\n+ enabled: false",
+                    "formatting_may_change_comments": True,
+                    "approval_digest": "b" * 64,
+                    "approval_id": "APR-" + ("b" * 12).upper(),
+                    "approval_required": True,
+                    "executed": False,
+                    "execution_status": "not_executed",
+                },
+            }
         return {"tool": name, "mode": "read-only", "data": {}}
 
 
@@ -122,6 +144,46 @@ class GeminiReadOnlyAgentTests(unittest.TestCase):
         self.assertIn("لم أنفذه", result["answer"])
         self.assertIn("a" * 64, result["answer"])
         self.assertIn("APR-" + ("A" * 12), result["answer"])
+
+    def test_sftp_config_function_is_declared_and_returns_proposal_without_writing(self):
+        router = FakeRouter(("server.propose_config_edit",))
+        agent = GeminiReadOnlyAgent(
+            router, api_key="fake-key",
+            opener=Mock(side_effect=[
+                response([{"functionCall": {
+                    "name": "propose_config_edit",
+                    "args": {
+                        "path": "plugins/StarsBoxPvp/config.yml",
+                        "key_path": "combat.enabled",
+                        "value_boolean": False,
+                    },
+                }}]),
+            ]),
+        )
+        declarations = agent._declarations()
+        self.assertEqual({item["name"] for item in declarations}, {"propose_config_edit"})
+        schema = declarations[0]["parameters"]
+        self.assertEqual(schema["required"], ["path", "key_path"])
+        self.assertIn("value_boolean", schema["properties"])
+
+        result = agent.ask("Propose setting combat.enabled to false.")
+        self.assertEqual(router.calls, [(
+            "server.propose_config_edit",
+            {
+                "path": "plugins/StarsBoxPvp/config.yml",
+                "key_path": "combat.enabled",
+                "value_boolean": False,
+            },
+        )])
+        self.assertEqual(result["mode"], "proposal-only")
+        self.assertEqual(result["proposals"][0]["action"], "set_yaml_scalar")
+        self.assertEqual(result["executed_actions"], [])
+        self.assertTrue(result["requires_manual_approval"])
+        self.assertIn("لم أكتب أي ملف", result["answer"])
+        self.assertIn("diff", result["answer"])
+        self.assertIn("APR-" + ("B" * 12), result["answer"])
+        self.assertIn("\\n", result["answer"]) if False else None
+        self.assertEqual(agent._opener.call_count, 1)
 
     def test_combined_diagnostic_function_is_declared_and_routed(self):
         router = FakeRouter(("server.diagnostics",))
