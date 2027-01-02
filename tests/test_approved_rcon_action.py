@@ -52,6 +52,7 @@ class ApprovedRconActionCliTests(unittest.TestCase):
             "STARSBOX_PROPOSAL_JSON": json.dumps(self.proposal),
             "STARSBOX_TYPED_APPROVAL_DIGEST": self.proposal["approval_digest"],
             "STARSBOX_MANUAL_APPROVAL_ID": self.proposal["approval_id"],
+            "STARSBOX_REVIEWED_COMMAND": self.proposal["command_preview"],
             "MC_RCON_HOST": "mc.example.invalid",
             "MC_RCON_PORT": "10034",
             "MC_RCON_PASSWORD": "local-test-password",
