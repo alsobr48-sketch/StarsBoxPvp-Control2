@@ -187,7 +187,7 @@ class _FakeSftp:
     def __init__(self, content: bytes) -> None:
         self.files = {"plugins/StarsBoxPvp/config.yml": content}
         self.directories = {"plugins", "plugins/StarsBoxPvp"}
-        self.write_calls = 0
+        self.write_calls = 0\n        self.read_calls: list[str] = []
 
     def lstat(self, path: str) -> SftpEntry:
         if path in self.directories:
@@ -200,6 +200,7 @@ class _FakeSftp:
         return self.lstat(path)
 
     def read_bytes(self, path: str, max_bytes: int) -> bytes:
+        self.read_calls.append(path)
         data = self.files[path]
         if len(data) > max_bytes:
             raise OSError("too large")
@@ -236,6 +237,16 @@ class ConfigEditRouterTests(unittest.TestCase):
         self.assertFalse(result["data"]["executed"])
         self.assertEqual(self.transport.write_calls, 0)
         self.assertEqual(self.transport.files["plugins/StarsBoxPvp/config.yml"], self.content)
+
+    def test_router_rejects_bedrock_path_before_any_remote_read(self):
+        with self.assertRaises(ToolDispatchError):
+            self.router.dispatch("server.propose_config_edit", {
+                "path": "plugins/Floodgate/key.pem",
+                "key_path": "key",
+                "value_string": "replacement",
+            })
+        self.assertEqual(self.transport.read_calls, [])
+        self.assertEqual(self.transport.write_calls, 0)
 
     def test_router_rejects_missing_extra_and_multiple_typed_values(self):
         base = {"path": "plugins/StarsBoxPvp/config.yml", "key_path": "combat.cooldown"}
