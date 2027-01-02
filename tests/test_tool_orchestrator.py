@@ -63,7 +63,7 @@ class ReadOnlyRouterTests(unittest.TestCase):
         self.router = ReadOnlyToolRouter(gate=SafetyGate(), rcon=self.rcon, sftp=self.sftp)
 
     def test_fixed_tool_inventory(self):
-        self.assertEqual(len(self.router.available_tools()), 14)
+        self.assertEqual(len(self.router.available_tools()), 15)
         self.assertNotIn("server.execute", self.router.available_tools())
 
     def test_admin_action_returns_proposal_only_and_never_calls_rcon(self):
