@@ -143,6 +143,29 @@ class WorkflowContractTests(unittest.TestCase):
             text.count("steps.chatgpt_request.outputs.mode != 'SFTP_PLUGIN_INVENTORY_DIRECT'"), 2
         )
 
+    def test_chatgpt_push_request_can_read_boxpvp_configs_without_gemini(self):
+        text = read(".github/workflows/readonly-server-manual.yml")
+        self.assertIn("SFTP_BOX_CONFIGS_DIRECT", text)
+        direct = text.split(
+            "- name: Run ChatGPT-triggered direct BoxPvP and crossplay config reads", 1
+        )[1].split("- name: Run ChatGPT-triggered combined full server diagnostic", 1)[0]
+        for required_path in (
+            "plugins/StarsBoxPvp/config.yml",
+            "plugins/Geyser-Spigot/config.yml",
+            "plugins/FloodPass/config.yml",
+            "server.properties",
+        ):
+            self.assertIn(required_path, direct)
+        self.assertIn("secrets.MC_SFTP_PASSWORD", direct)
+        self.assertIn("steps.sftp_host_key_pin.outputs.sha256", direct)
+        self.assertIn("server.read_file", direct)
+        self.assertNotIn("latest.log", direct)
+        self.assertNotIn("GEMINI_API_KEY", direct)
+        self.assertNotIn("secrets.MC_RCON_PASSWORD", direct)
+        self.assertEqual(
+            text.count("steps.chatgpt_request.outputs.mode != 'SFTP_BOX_CONFIGS_DIRECT'"), 2
+        )
+
     def test_chatgpt_push_request_can_list_plugin_jars_without_gemini(self):
         text = read(".github/workflows/readonly-server-manual.yml")
         self.assertIn("SFTP_PLUGIN_FILES_DIRECT", text)
