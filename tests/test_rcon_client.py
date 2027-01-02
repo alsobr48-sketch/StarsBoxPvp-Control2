@@ -155,6 +155,21 @@ class RconClientLocalMockTests(unittest.TestCase):
         self.assertNotIn(wrong, str(ctx.exception))
         self.assertNotIn(TEST_PASSWORD, str(ctx.exception))
 
+    def test_private_packet_sender_supports_only_executor_supplied_safe_payload(self):
+        before = list(self.server.received_commands)
+        with self.client() as client:
+            response = client._execute_packet_command("weather rain")
+        self.assertEqual(response, "mock-ok")
+        self.assertEqual(self.server.received_commands, before + ["weather rain"])
+
+    def test_private_packet_sender_rejects_command_separators_before_network(self):
+        before = list(self.server.received_commands)
+        with self.client() as client:
+            for command in ("say hi;stop", "say hi\\nstop", "say hi\\\\stop"):
+                with self.assertRaises(CommandNotAllowedError):
+                    client._execute_packet_command(command)
+        self.assertEqual(self.server.received_commands, before)
+
     def test_dangerous_command_never_reaches_server(self):
         before = list(self.server.received_commands)
         with self.client() as client:
