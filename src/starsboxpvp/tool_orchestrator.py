@@ -17,7 +17,8 @@ from .sftp_client import SftpError, SftpReader
 from .redaction import redact_text
 from .rcon_client import RconClient
 from .action_proposals import ProposalError, build_action_proposal
-from .config_edit_proposals import (ConfigEditProposalError, build_config_edit_proposal,\n                                    validate_config_edit_path)
+from .config_edit_proposals import (ConfigEditProposalError, build_config_edit_proposal,
+                                    validate_config_edit_path)
 
 _MAX_LOG_BYTES = 2 * 1024 * 1024
 _MAX_TOOL_FILE_BYTES = 64 * 1024
