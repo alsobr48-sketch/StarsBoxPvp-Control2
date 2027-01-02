@@ -222,6 +222,25 @@ class ParamikoLocalServerTests(unittest.TestCase):
             timeout=10.0,
         )
 
+    def test_real_sftp_exclusive_create_mode_is_writable(self):
+        """Paramiko's exclusive-create mode must include the write flag."""
+        transport = self._transport()
+        path = "plugins/.sftp-write-mode-test.tmp"
+        try:
+            transport.connect()
+            sftp = transport._require_sftp()
+            with sftp.open(path, "wx") as handle:
+                handle.write(b"write-mode-ok")
+                handle.flush()
+            with sftp.open(path, "rb") as handle:
+                self.assertEqual(handle.read(), b"write-mode-ok")
+        finally:
+            try:
+                transport._require_sftp().remove(path)
+            except Exception:
+                pass
+            transport.close()
+
     def test_real_sftp_read_list_stat(self):
         from starsboxpvp.sftp_client import SftpReader
 
