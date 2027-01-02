@@ -1,19 +1,9 @@
-"""Source-RCON client with a strict read-only command allowlist.
+"""Source-RCON transport with a read-only public API and a private packet primitive.
 
-Protocol (little-endian): ``int32 size | int32 id | int32 type |
-payload bytes + NUL + empty-string NUL``. Auth uses type 3, commands
-type 2, a trailing empty command packet acts as an end-of-response
-sentinel so multi-packet replies terminate deterministically.
-
-Only exact, argument-free commands from :data:`ALLOWED_COMMANDS` are
-accepted. Everything else — including dangerous verbs, unknown
-commands, arguments, chaining characters, and control characters —
-is rejected *before* any network traffic.
-
-Paper 1.21.11 basis for the allowlist: ``list``, ``tps``, ``version``
-and ``plugins`` are standard Bukkit/Paper console commands. They have
-not been exercised against the production server in this mission (by
-design); the local mock server verifies protocol handling instead.
+The public `execute_readonly` method accepts only exact, argument-free
+commands from `ALLOWED_COMMANDS`. A private packet sender is reserved for
+the separate approved executor, which rebuilds a typed action from the
+proposal catalog and passes the SafetyGate before connecting.
 """
 
 from __future__ import annotations
