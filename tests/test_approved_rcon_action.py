@@ -1,8 +1,11 @@
 from __future__ import annotations
 
 import json
+import os
 import sys
+import tempfile
 import unittest
+from unittest.mock import patch
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -101,6 +104,36 @@ class ApprovedRconActionCliTests(unittest.TestCase):
                 now=self.now,
             )
         self.assertEqual(constructed, [])
+
+    def test_cli_reads_proposal_from_github_event_file_not_environment_values(self):
+        event = {
+            "inputs": {
+                "proposal_json": json.dumps(self.proposal),
+                "approval_digest": self.proposal["approval_digest"],
+                "approval_id": self.proposal["approval_id"],
+                "confirm_apply": True,
+            }
+        }
+        with tempfile.NamedTemporaryFile("w", encoding="utf-8", delete=False) as handle:
+            json.dump(event, handle)
+            event_path = handle.name
+        clients = []
+        def factory(*args, **kwargs):
+            client = FakeClient(*args, **kwargs)
+            clients.append(client)
+            return client
+        try:
+            with patch.dict(os.environ, {
+                "GITHUB_EVENT_PATH": event_path,
+                "MC_RCON_HOST": "mc.example.invalid",
+                "MC_RCON_PORT": "10034",
+                "MC_RCON_PASSWORD": "local-test-password",
+            }, clear=True):
+                result = run_from_env(client_factory=factory, now=self.now)
+        finally:
+            os.unlink(event_path)
+        self.assertTrue(result["result"]["executed"])
+        self.assertEqual(clients[0].commands, ["time set night"])
 
     def test_missing_confirmation_never_constructs_rcon_client(self):
         constructed = []
