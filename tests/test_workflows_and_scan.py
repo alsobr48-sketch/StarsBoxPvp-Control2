@@ -280,6 +280,77 @@ class WorkflowContractTests(unittest.TestCase):
         self.assertNotIn("approved_rcon_action", text)
         self.assertNotIn("execute_rcon_command", text)
 
+    def test_manual_sftp_config_apply_uploads_encrypted_rollback_before_write(self):
+        text = read(".github/workflows/approved-sftp-config-action.yml")
+        self.assertIn("workflow_dispatch:", text)
+        self.assertIn("mode:", text)
+        self.assertIn("- apply", text)
+        self.assertIn("- rollback", text)
+        self.assertIn("confirm_apply:", text)
+        self.assertIn("confirm_rollback:", text)
+        self.assertIn("default: false", text)
+        self.assertIn("approval_digest:", text)
+        self.assertIn("rollback_approval_id:", text)
+        self.assertIn("backup_run_id:", text)
+        self.assertIn("contents: read", text)
+        self.assertIn("actions: read", text)
+        self.assertNotIn("contents: write", text)
+        self.assertIn("retention-days: 7", text)
+        self.assertIn("STARSBOX_BACKUP_ENCRYPTION_KEY", text)
+        self.assertIn("secrets.MC_SFTP_PASSWORD", text)
+        self.assertIn("actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f", text)
+        self.assertIn("actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131", text)
+        self.assertIn("run-id: ${{ inputs.backup_run_id }}", text)
+        self.assertIn("python -m starsboxpvp.config_edit_action prepare", text)
+        self.assertIn("python -m starsboxpvp.config_edit_action apply", text)
+        self.assertIn("python -m starsboxpvp.config_edit_action rollback", text)
+        self.assertLess(
+            text.index("- name: Upload encrypted single-file rollback artifact before any write"),
+            text.index("- name: Apply the exact reviewed proposal and verify its remote hash"),
+        )
+        self.assertIn("refs/heads/main", text)
+        self.assertIn("timeout-minutes: 10", text)
+        self.assertNotIn("approved_rcon_action", text)
+        sftp_client = read("src/starsboxpvp/sftp_client.py")
+        self.assertIn("SERVER_WRITES_ENABLED = False", sftp_client)
+        self.assertIn("server writes are disabled in this build", sftp_client)
+
+    def test_sftp_config_action_does_not_connect_without_manual_confirmation(self):
+        from starsboxpvp.config_edit_action import run_action
+
+        def fail_connect(**kwargs):
+            raise AssertionError("transport must not be constructed")
+
+        result = run_action(
+            "prepare",
+            env={"STARSBOX_MODE": "apply", "STARSBOX_CONFIRM_APPLY": "false"},
+            transport_factory=fail_connect,
+        )
+        self.assertEqual(result["executed"], False)
+        self.assertEqual(result["reason"], "manual_apply_confirmation_missing")
+
+    def test_sftp_config_action_rejects_malformed_proposal_before_connecting(self):
+        from starsboxpvp.config_edit_action import (
+            ConfigActionInputError,
+            run_action,
+        )
+
+        def fail_connect(**kwargs):
+            raise AssertionError("transport must not be constructed")
+
+        with self.assertRaises(ConfigActionInputError):
+            run_action(
+                "prepare",
+                env={
+                    "STARSBOX_MODE": "apply",
+                    "STARSBOX_CONFIRM_APPLY": "true",
+                    "STARSBOX_PROPOSAL_JSON": "{broken",
+                    "STARSBOX_TYPED_APPROVAL_DIGEST": "0" * 64,
+                    "STARSBOX_MANUAL_APPROVAL_ID": "APR-000000000000",
+                },
+                transport_factory=fail_connect,
+            )
+
     def test_yaml_workflows_parse_when_pyyaml_available(self):
         try:
             import yaml
