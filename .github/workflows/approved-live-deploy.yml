@@ -118,7 +118,7 @@ jobs:
           marker = json.loads(Path(".github/trigger-live-deploy.json").read_text(encoding="utf-8"))
           expected = {
               "operation": "deploy_live_update",
-              "deployment_id": "starsboxpvp-live-20270102-v1",
+              "deployment_id": "starsboxpvp-live-20270102-v3",
               "target_file_count": 11,
               "confirm_non_destructive_scope": True,
           }
