@@ -270,7 +270,7 @@ class ReadOnlyRouterTests(unittest.TestCase):
 
     def test_available_tools_reflect_injected_clients(self):
         router = ReadOnlyToolRouter(gate=SafetyGate())
-        self.assertEqual(router.available_tools(), ("server.status",))
+        self.assertEqual(router.available_tools(), ("server.status", "server.propose_action"))
 
     def test_unknown_and_write_tools_are_rejected(self):
         for name in ("shell.exec", "server.stop", "server.write_file", "unknown"):
