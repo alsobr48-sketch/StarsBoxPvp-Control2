@@ -117,10 +117,6 @@ jobs:
       - name: Execute exactly one manually approved RCON proposal
         if: inputs.confirm_apply == true && github.ref == 'refs/heads/main'
         env:
-          STARSBOX_PROPOSAL_JSON: ${{ inputs.proposal_json }}
-          STARSBOX_TYPED_APPROVAL_DIGEST: ${{ inputs.approval_digest }}
-          STARSBOX_MANUAL_APPROVAL_ID: ${{ inputs.approval_id }}
-          STARSBOX_CONFIRM_APPLY: ${{ inputs.confirm_apply }}
           MC_RCON_HOST: ${{ vars.MC_RCON_HOST }}
           MC_RCON_PORT: ${{ vars.MC_RCON_PORT }}
           MC_RCON_PASSWORD: ${{ secrets.MC_RCON_PASSWORD }}
