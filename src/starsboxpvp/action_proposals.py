@@ -193,7 +193,8 @@ def verify_proposal_approval(
     except (KeyError, TypeError, ValueError):
         return False
     current = _now_utc(now)
-    if (created.tzinfo is None or expiry.tzinfo is None or expiry <= created\n            or expiry - created > _APPROVAL_TTL or current > expiry):
+    if (created.tzinfo is None or expiry.tzinfo is None or expiry <= created
+            or expiry - created > _APPROVAL_TTL or current > expiry):
         return False
     if created > current + timedelta(minutes=1):
         return False
