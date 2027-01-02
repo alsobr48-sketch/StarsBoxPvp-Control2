@@ -60,7 +60,7 @@ jobs:
     steps:
       - name: Require the default branch
         env:
-          SELECTED_REF: \${{ github.ref }}
+          SELECTED_REF: ${{ github.ref }}
         run: |
           set -euo pipefail
           if [[ "$SELECTED_REF" != "refs/heads/main" ]]; then
@@ -76,8 +76,8 @@ jobs:
       - name: Download repository files through GitHub API
         if: (inputs.mode == 'apply' && inputs.confirm_apply == true) || (inputs.mode == 'rollback' && inputs.confirm_rollback == true)
         env:
-          GH_TOKEN: "\${{ github.token }}"
-          SOURCE_REF: \${{ github.ref_name }}
+          GH_TOKEN: "${{ github.token }}"
+          SOURCE_REF: ${{ github.ref_name }}
         run: |
           set -euo pipefail
           python3 - <<'PY'
@@ -151,12 +151,12 @@ jobs:
       - name: Prepare and encrypt the original target file
         if: inputs.mode == 'apply' && inputs.confirm_apply == true
         env:
-          MC_SFTP_HOST: \${{ vars.MC_SFTP_HOST }}
-          MC_SFTP_PORT: \${{ vars.MC_SFTP_PORT }}
-          MC_SFTP_USERNAME: \${{ vars.MC_SFTP_USERNAME }}
-          MC_SFTP_HOST_KEY_SHA256: \${{ steps.sftp_host_key_pin.outputs.sha256 }}
-          MC_SFTP_PASSWORD: \${{ secrets.MC_SFTP_PASSWORD }}
-          STARSBOX_BACKUP_ENCRYPTION_KEY: \${{ secrets.STARSBOX_BACKUP_ENCRYPTION_KEY }}
+          MC_SFTP_HOST: ${{ vars.MC_SFTP_HOST }}
+          MC_SFTP_PORT: ${{ vars.MC_SFTP_PORT }}
+          MC_SFTP_USERNAME: ${{ vars.MC_SFTP_USERNAME }}
+          MC_SFTP_HOST_KEY_SHA256: ${{ steps.sftp_host_key_pin.outputs.sha256 }}
+          MC_SFTP_PASSWORD: ${{ secrets.MC_SFTP_PASSWORD }}
+          STARSBOX_BACKUP_ENCRYPTION_KEY: ${{ secrets.STARSBOX_BACKUP_ENCRYPTION_KEY }}
         run: |
           set -euo pipefail
           : "\${MC_SFTP_HOST:?MC_SFTP_HOST variable is required}"
@@ -172,7 +172,7 @@ jobs:
         uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
         with:
           name: starsboxpvp-config-rollback
-          path: \${{ runner.temp }}/config-rollback.sbx
+          path: ${{ runner.temp }}/config-rollback.sbx
           if-no-files-found: error
           retention-days: 7
           compression-level: 0
@@ -188,12 +188,12 @@ jobs:
       - name: Apply the exact reviewed proposal and verify its remote hash
         if: inputs.mode == 'apply' && inputs.confirm_apply == true
         env:
-          MC_SFTP_HOST: \${{ vars.MC_SFTP_HOST }}
-          MC_SFTP_PORT: \${{ vars.MC_SFTP_PORT }}
-          MC_SFTP_USERNAME: \${{ vars.MC_SFTP_USERNAME }}
-          MC_SFTP_HOST_KEY_SHA256: \${{ steps.sftp_host_key_pin.outputs.sha256 }}
-          MC_SFTP_PASSWORD: \${{ secrets.MC_SFTP_PASSWORD }}
-          STARSBOX_BACKUP_ENCRYPTION_KEY: \${{ secrets.STARSBOX_BACKUP_ENCRYPTION_KEY }}
+          MC_SFTP_HOST: ${{ vars.MC_SFTP_HOST }}
+          MC_SFTP_PORT: ${{ vars.MC_SFTP_PORT }}
+          MC_SFTP_USERNAME: ${{ vars.MC_SFTP_USERNAME }}
+          MC_SFTP_HOST_KEY_SHA256: ${{ steps.sftp_host_key_pin.outputs.sha256 }}
+          MC_SFTP_PASSWORD: ${{ secrets.MC_SFTP_PASSWORD }}
+          STARSBOX_BACKUP_ENCRYPTION_KEY: ${{ secrets.STARSBOX_BACKUP_ENCRYPTION_KEY }}
         run: |
           set -euo pipefail
           python -m starsboxpvp.config_edit_action apply --backup "$RUNNER_TEMP/config-rollback.sbx"
@@ -201,7 +201,7 @@ jobs:
       - name: Validate backup run ID before retrieving the rollback artifact
         if: inputs.mode == 'rollback' && inputs.confirm_rollback == true
         env:
-          BACKUP_RUN_ID: \${{ inputs.backup_run_id }}
+          BACKUP_RUN_ID: ${{ inputs.backup_run_id }}
         run: |
           set -euo pipefail
           if [[ ! "$BACKUP_RUN_ID" =~ ^[0-9]{1,20}$ ]]; then
@@ -214,20 +214,20 @@ jobs:
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
           name: starsboxpvp-config-rollback
-          path: \${{ runner.temp }}/config-rollback
-          github-token: \${{ github.token }}
-          repository: \${{ github.repository }}
-          run-id: \${{ inputs.backup_run_id }}
+          path: ${{ runner.temp }}/config-rollback
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
+          run-id: ${{ inputs.backup_run_id }}
 
       - name: Restore the original file only if the remote hash is still the applied version
         if: inputs.mode == 'rollback' && inputs.confirm_rollback == true
         env:
-          MC_SFTP_HOST: \${{ vars.MC_SFTP_HOST }}
-          MC_SFTP_PORT: \${{ vars.MC_SFTP_PORT }}
-          MC_SFTP_USERNAME: \${{ vars.MC_SFTP_USERNAME }}
-          MC_SFTP_HOST_KEY_SHA256: \${{ steps.sftp_host_key_pin.outputs.sha256 }}
-          MC_SFTP_PASSWORD: \${{ secrets.MC_SFTP_PASSWORD }}
-          STARSBOX_BACKUP_ENCRYPTION_KEY: \${{ secrets.STARSBOX_BACKUP_ENCRYPTION_KEY }}
+          MC_SFTP_HOST: ${{ vars.MC_SFTP_HOST }}
+          MC_SFTP_PORT: ${{ vars.MC_SFTP_PORT }}
+          MC_SFTP_USERNAME: ${{ vars.MC_SFTP_USERNAME }}
+          MC_SFTP_HOST_KEY_SHA256: ${{ steps.sftp_host_key_pin.outputs.sha256 }}
+          MC_SFTP_PASSWORD: ${{ secrets.MC_SFTP_PASSWORD }}
+          STARSBOX_BACKUP_ENCRYPTION_KEY: ${{ secrets.STARSBOX_BACKUP_ENCRYPTION_KEY }}
         run: |
           set -euo pipefail
           python -m starsboxpvp.config_edit_action rollback --backup "$RUNNER_TEMP/config-rollback/config-rollback.sbx"
