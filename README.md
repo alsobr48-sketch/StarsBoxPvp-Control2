@@ -51,7 +51,8 @@ StarsBoxPvp/
 │   ├── monitor.py                      ← CLI المراقبة (يدوي/مجدول ببوابتين)
 │   ├── diagnostics.py                  ← تصنيف سجلات إلى تقارير منظمة
 │   ├── ai_agent.py                     ← تخطيط Gemini استشاري لسجلات محلية
-│   ├── config_edit_proposals.py       ← اقتراح تعديل YAML scalar ببصمات ومراجعة فقط\n│   ├── action_proposals.py             ← اقتراح أوامر إدارية محددة ببصمة موافقة
+│   ├── config_edit_proposals.py       ← اقتراح تعديل YAML scalar ببصمات ومراجعة فقط
+│   ├── action_proposals.py             ← اقتراح أوامر إدارية محددة ببصمة موافقة
 │   ├── approved_rcon_executor.py       ← إعادة التحقق ثم تنفيذ اقتراح RCON واحد
 │   ├── approved_rcon_action.py         ← مدخل Workflow يدوي يقرأ event inputs
 │   ├── security_gate.py                ← READ / STAGE / APPLY(مقفل)
