@@ -119,7 +119,13 @@ class ApprovedRconExecutor:
             rcon_action_verified=True,
         ))
 
-        response = self._client._execute_packet_command(command)
+        # Connect only after the complete proposal, digest, approval ID,
+        # and in-code SafetyGate have all passed.
+        self._client.connect()
+        try:
+            response = self._client._execute_packet_command(command)
+        finally:
+            self._client.close()
         response_bytes = response.encode("utf-8", errors="replace")
         return {
             "executed": True,
