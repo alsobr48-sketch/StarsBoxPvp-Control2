@@ -24,7 +24,7 @@ from enum import Enum
 _APPROVAL_PATTERN = re.compile(r"^APR-[A-Za-z0-9][A-Za-z0-9-]{5,}$")
 
 READ_OPERATIONS = frozenset(
-    {"status", "diagnose", "list", "read_file", "check_connectivity", "inventory", "propose_action"}
+    {"status", "diagnose", "list", "read_file", "check_connectivity", "inventory", "propose_action", "propose_config_edit"}
 )
 STAGE_OPERATIONS = frozenset(
     {"stage_edit", "create_backup", "plan_config_change", "rollback_stage"}
