@@ -6,7 +6,6 @@ the original and proposed file hashes plus a short manual-review expiry.
 """
 from __future__ import annotations
 
-import difflib
 import hashlib
 import hmac
 import json
@@ -24,12 +23,15 @@ from .redaction import is_sensitive_key, redact_text, safe_preview
 
 _MAX_CONFIG_BYTES = 64 * 1024
 _MAX_DIFF_CHARS = 8_000
-_MAX_DIFF_LINES = 80
 _PROPOSAL_TTL = timedelta(minutes=30)
 _PLUGIN_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
 _KEY_COMPONENT = re.compile(r"^[A-Za-z][A-Za-z0-9_-]{0,63}$")
 _PROPOSAL_ID = re.compile(r"^SFP-[A-F0-9]{12}$")
 _APPROVAL_ID = re.compile(r"^APR-[A-F0-9]{12}$")
+_SECRET_VALUE_PATTERN = re.compile(
+    r"(?i)(?:sk-[A-Za-z0-9_-]{16,}|AIza[0-9A-Za-z_-]{30,}|"
+    r"gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|AKIA[0-9A-Z]{16})"
+)
 _PROTECTED_KEY = re.compile(
     r"(?i)(password|passwd|pwd|secret|token|api.?key|private.?key|"
     r"credential|authorization|auth|rcon|database|webhook)"
@@ -200,7 +202,11 @@ def _validate_scalar_value(old_value: Any, new_value: Any) -> None:
             raise ConfigEditProposalError("new value must remain text of at most 512 characters")
         if any(ord(char) < 32 or ord(char) == 127 for char in new_value):
             raise ConfigEditProposalError("new text must not contain control characters or newlines")
-        if redact_text(new_value) != new_value:
+        compact = new_value.strip()
+        token_like = bool(_SECRET_VALUE_PATTERN.search(new_value)) or (
+            len(compact) >= 40 and re.fullmatch(r"[A-Za-z0-9_+/=-]+", compact) is not None
+        )
+        if redact_text(new_value) != new_value or token_like:
             raise ConfigEditProposalError("secret-like values cannot be proposed")
     else:
         raise ConfigEditProposalError("only string, boolean, integer, and finite-number settings are supported")
@@ -256,6 +262,12 @@ def _build_new_yaml(original: dict[str, Any], key_parts: tuple[str, ...],
 
 def _safe_scalar_preview(value: Any) -> str:
     if isinstance(value, str):
+        compact = value.strip()
+        token_like = bool(_SECRET_VALUE_PATTERN.search(value)) or (
+            len(compact) >= 40 and re.fullmatch(r"[A-Za-z0-9_+/=-]+", compact) is not None
+        )
+        if token_like:
+            return "[secret-like value withheld]"
         return safe_preview(value, max_length=120)
     if type(value) is bool:
         return "true" if value else "false"
@@ -287,7 +299,7 @@ def build_config_edit_proposal(
     """Build a proposal for one existing non-sensitive YAML scalar; never write it."""
     normalized_path = _validate_edit_path(path)
     key_parts = _validate_key_path(key_path)
-    original_text, parsed = _load_yaml(original_content)
+    _original_text, parsed = _load_yaml(original_content)
     new_content, old_value = _build_new_yaml(parsed, key_parts, value)
     diff_preview = _diff_preview(".".join(key_parts), old_value, value)
     created = _now_utc(now)
