@@ -80,7 +80,7 @@ class ApprovedRconActionCliTests(unittest.TestCase):
 
         result = run_from_env(self.env(), client_factory=factory, now=self.now)
         self.assertTrue(result["ok"])
-        self.assertTrue(result["result"]["executed"])
+        self.assertTrue(result["result"]["command_sent"])
         self.assertEqual(clients[0].commands, ["time set night"])
         self.assertEqual(clients[0].connect_calls, 1)
         self.assertEqual(clients[0].close_calls, 1)
@@ -144,7 +144,7 @@ class ApprovedRconActionCliTests(unittest.TestCase):
                 result = run_from_env(client_factory=factory, now=self.now)
         finally:
             os.unlink(event_path)
-        self.assertTrue(result["result"]["executed"])
+        self.assertTrue(result["result"]["command_sent"])
         self.assertEqual(clients[0].commands, ["time set night"])
 
     def test_missing_confirmation_never_constructs_rcon_client(self):
