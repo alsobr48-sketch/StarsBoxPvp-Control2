@@ -113,9 +113,9 @@ class ConfigEditProposalTests(unittest.TestCase):
 
     def test_preview_withholds_unrelated_comments_and_other_settings(self):
         source = (
-            b"# rcon.password: DO_NOT_EXPOSE_THIS_COMMENT\\n"
-            b"combat:\\n  cooldown: 4\\n"
-            b"private-note: DO_NOT_EXPOSE_THIS_SETTING\\n"
+            b"# rcon.password: DO_NOT_EXPOSE_THIS_COMMENT\n"
+            b"combat:\n  cooldown: 4\n"
+            b"private-note: DO_NOT_EXPOSE_THIS_SETTING\n"
         )
         proposal = self.build(original_content=source)
         self.assertIn("setting: combat.cooldown", proposal["diff_preview"])
@@ -187,7 +187,8 @@ class _FakeSftp:
     def __init__(self, content: bytes) -> None:
         self.files = {"plugins/StarsBoxPvp/config.yml": content}
         self.directories = {"plugins", "plugins/StarsBoxPvp"}
-        self.write_calls = 0\n        self.read_calls: list[str] = []
+        self.write_calls = 0
+        self.read_calls: list[str] = []
 
     def lstat(self, path: str) -> SftpEntry:
         if path in self.directories:
