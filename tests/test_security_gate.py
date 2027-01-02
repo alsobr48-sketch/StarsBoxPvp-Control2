@@ -81,6 +81,56 @@ class SecurityGateTests(unittest.TestCase):
         self.assertFalse(decision.allowed)
         self.assertTrue(any("gate-level approval id" in reason for reason in decision.reasons))
 
+    def test_rcon_apply_requires_typed_proposal_exact_path_and_human_approval(self):
+        gate = SafetyGate(
+            level=PermissionLevel.APPLY,
+            enable_apply=True,
+            manual_approval_id="APR-ABCDEF123456",
+        )
+        valid = req(
+            "execute_rcon_command", PermissionLevel.APPLY,
+            path="rcon/set_weather", path_allowed=True,
+            content_verified=True, manual_approval_id="APR-ABCDEF123456",
+            post_check="verify using read-only status",
+            rcon_action_verified=True,
+        )
+        self.assertTrue(gate.evaluate(valid).allowed)
+
+        for overrides in (
+            {"rcon_action_verified": False},
+            {"path": "rcon/stop"},
+            {"manual_approval_id": "APR-OTHER000000"},
+            {"content_verified": False},
+            {"post_check": None},
+            {"path_allowed": False},
+        ):
+            params = dict(
+                path="rcon/set_weather", path_allowed=True, content_verified=True,
+                manual_approval_id="APR-ABCDEF123456",
+                post_check="verify using read-only status",
+                rcon_action_verified=True,
+            )
+            params.update(overrides)
+            with self.subTest(overrides=overrides):
+                self.assertFalse(gate.evaluate(req(
+                    "execute_rcon_command", PermissionLevel.APPLY, **params
+                )).allowed)
+
+    def test_rcon_apply_still_denied_without_code_unlock(self):
+        gate = SafetyGate(
+            level=PermissionLevel.APPLY,
+            manual_approval_id="APR-ABCDEF123456",
+        )
+        decision = gate.evaluate(req(
+            "execute_rcon_command", PermissionLevel.APPLY,
+            path="rcon/set_weather", path_allowed=True, content_verified=True,
+            manual_approval_id="APR-ABCDEF123456",
+            post_check="verify using read-only status",
+            rcon_action_verified=True,
+        ))
+        self.assertFalse(decision.allowed)
+        self.assertTrue(any("disabled in code" in reason for reason in decision.reasons))
+
     def test_apply_requires_every_control(self):
         gate = SafetyGate(
             level=PermissionLevel.APPLY, enable_apply=True,
