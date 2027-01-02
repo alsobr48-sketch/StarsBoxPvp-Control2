@@ -283,6 +283,25 @@ class ParamikoSftpTransport:
                 if hashlib.sha256(staged).hexdigest() != expected_new_sha256:
                     raise SftpConfigError("temporary config failed its content hash check")
 
+                # Repeat path and content preconditions immediately before replacement.
+                # This narrows the interval in which a concurrent server-side edit
+                # could otherwise be overwritten after our first hash check.
+                current = PurePosixPath()
+                for index, part in enumerate(relative.parts):
+                    current = current / part
+                    fresh_attrs = sftp.lstat(current.as_posix())
+                    fresh_mode = getattr(fresh_attrs, "st_mode", None)
+                    if not isinstance(fresh_mode, int) or stat_module.S_ISLNK(fresh_mode):
+                        raise SftpConfigError("config path changed or became a symbolic link")
+                    if index < len(relative.parts) - 1 and not stat_module.S_ISDIR(fresh_mode):
+                        raise SftpConfigError("config parent path changed before replacement")
+                    if index == len(relative.parts) - 1 and not stat_module.S_ISREG(fresh_mode):
+                        raise SftpConfigError("config target changed before replacement")
+                with sftp.open(normalized, "rb") as handle:
+                    pre_rename_bytes = handle.read((64 * 1024) + 1)
+                if hashlib.sha256(pre_rename_bytes).hexdigest() != expected_current_sha256:
+                    raise SftpConfigError("remote config changed immediately before replacement")
+
                 rename(temporary_path, normalized)
 
                 with sftp.open(normalized, "rb") as handle:
