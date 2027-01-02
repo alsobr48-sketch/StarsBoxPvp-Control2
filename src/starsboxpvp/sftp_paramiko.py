@@ -14,7 +14,10 @@ Safety properties:
 
 from __future__ import annotations
 
-from pathlib import Path
+from pathlib import Path, PurePosixPath
+import hashlib
+import re
+import secrets
 import stat as stat_module
 from typing import Optional
 
@@ -184,6 +187,123 @@ class ParamikoSftpTransport:
             is_directory=bool(attrs.st_mode and stat_module.S_ISDIR(attrs.st_mode)),
             is_symlink=bool(attrs.st_mode and stat_module.S_ISLNK(attrs.st_mode)),
         )
+
+    def atomic_replace_config(
+        self,
+        remote_relative_path: str,
+        data: bytes,
+        *,
+        expected_current_sha256: str,
+        expected_new_sha256: str,
+        manual_approval_id: str,
+        backup_verified: bool,
+        confirmation: bool,
+        operation: str = "apply_edit",
+    ) -> dict[str, str]:
+        """Atomically replace one approved plugin YAML file after a hash precondition.
+
+        This narrow primitive is used only by the dedicated manual config
+        transaction entrypoint. The general write_bytes transport API
+        remains disabled. A temporary sibling is verified before the server's
+        OpenSSH posix-rename extension atomically replaces the target.
+        """
+        from .config_edit_proposals import validate_config_edit_path
+
+        if confirmation is not True or backup_verified is not True:
+            raise SftpConfigError("atomic config replacement requires explicit approval and a verified backup")
+        if operation not in {"apply_edit", "restore_overwrite"}:
+            raise SftpConfigError("unsupported atomic config operation")
+        if not isinstance(manual_approval_id, str) or not re.fullmatch(
+            r"APR-[A-F0-9]{12}", manual_approval_id
+        ):
+            raise SftpConfigError("a typed manual approval ID is required")
+        if not isinstance(data, bytes) or not 1 <= len(data) <= 64 * 1024:
+            raise SftpConfigError("replacement config must be between 1 byte and 64 KiB")
+        for digest in (expected_current_sha256, expected_new_sha256):
+            if not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest):
+                raise SftpConfigError("replacement hashes are invalid")
+        new_digest = hashlib.sha256(data).hexdigest()
+        if new_digest != expected_new_sha256:
+            raise SftpConfigError("replacement content does not match the approved hash")
+
+        try:
+            normalized = validate_config_edit_path(remote_relative_path)
+        except ValueError as exc:
+            raise SftpConfigError("target is outside the approved plugin-config scope") from exc
+        if normalized != remote_relative_path:
+            raise SftpConfigError("target path is not canonical")
+
+        sftp = self._require_sftp()
+        relative = PurePosixPath(normalized)
+        current = PurePosixPath()
+        target_attrs = None
+        try:
+            for index, part in enumerate(relative.parts):
+                current = current / part
+                attrs = sftp.lstat(current.as_posix())
+                mode = getattr(attrs, "st_mode", None)
+                if not isinstance(mode, int):
+                    raise SftpConfigError("remote path metadata is incomplete")
+                if stat_module.S_ISLNK(mode):
+                    raise SftpConfigError("symbolic links are not allowed in config paths")
+                if index < len(relative.parts) - 1 and not stat_module.S_ISDIR(mode):
+                    raise SftpConfigError("config parent path is not a directory")
+                if index == len(relative.parts) - 1:
+                    if not stat_module.S_ISREG(mode):
+                        raise SftpConfigError("config target must be a regular file")
+                    if getattr(attrs, "st_size", None) is None or not 1 <= attrs.st_size <= 64 * 1024:
+                        raise SftpConfigError("config target size is outside the allowed limit")
+                    target_attrs = attrs
+
+            with sftp.open(normalized, "rb") as handle:
+                current_bytes = handle.read((64 * 1024) + 1)
+            if len(current_bytes) > 64 * 1024:
+                raise SftpConfigError("config target exceeds the allowed size limit")
+            if hashlib.sha256(current_bytes).hexdigest() != expected_current_sha256:
+                raise SftpConfigError("remote config changed after the last approval check")
+
+            rename = getattr(sftp, "posix_rename", None)
+            if not callable(rename):
+                raise SftpConfigError("server lacks atomic POSIX rename; refusing a non-atomic write")
+            parent = relative.parent.as_posix()
+            temporary_name = ".starsboxpvp-" + secrets.token_hex(12) + ".tmp"
+            temporary_path = (PurePosixPath(parent) / temporary_name).as_posix()
+            try:
+                with sftp.open(temporary_path, "xb") as handle:
+                    handle.write(data)
+                    handle.flush()
+
+                original_mode = getattr(target_attrs, "st_mode", None)
+                chmod = getattr(sftp, "chmod", None)
+                if isinstance(original_mode, int) and callable(chmod):
+                    chmod(temporary_path, stat_module.S_IMODE(original_mode))
+
+                with sftp.open(temporary_path, "rb") as handle:
+                    staged = handle.read((64 * 1024) + 1)
+                if hashlib.sha256(staged).hexdigest() != expected_new_sha256:
+                    raise SftpConfigError("temporary config failed its content hash check")
+
+                rename(temporary_path, normalized)
+
+                with sftp.open(normalized, "rb") as handle:
+                    written = handle.read((64 * 1024) + 1)
+                if hashlib.sha256(written).hexdigest() != expected_new_sha256:
+                    raise SftpConfigError("remote config failed its post-write hash check")
+                return {
+                    "path": normalized,
+                    "original_sha256": expected_current_sha256,
+                    "written_sha256": expected_new_sha256,
+                    "operation": operation,
+                }
+            finally:
+                try:
+                    sftp.remove(temporary_path)
+                except Exception:
+                    pass
+        except SftpConfigError:
+            raise
+        except Exception as exc:
+            raise SftpError("atomic SFTP config replacement failed safely") from exc
 
     def write_bytes(self, remote_relative_path: str, data: bytes) -> None:
         # Production writes stay disabled at the SftpWriter layer; this
