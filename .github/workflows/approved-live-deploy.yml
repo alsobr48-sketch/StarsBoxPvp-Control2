@@ -17,7 +17,7 @@ on:
         required: true
         type: string
       confirm_rollback:
-        description: "Explicitly confirm restoration of only the deployment's 13 allowlisted files."
+        description: "Explicitly confirm restoration of only the deployment's 11 allowlisted files."
         required: true
         default: false
         type: boolean
@@ -97,49 +97,6 @@ jobs:
           print("Repository files loaded.")
           PY
 
-      - name: Extract and validate the pinned live-deployment source bundle
-        run: |
-          set -euo pipefail
-          python - <<'PY'
-          import stat
-          from pathlib import Path, PurePosixPath
-          from zipfile import ZipFile
-          root = Path.cwd().resolve()
-          bundle = root / "deployment/live-deploy-source.zip"
-          expected = {
-              "src/starsboxpvp/live_deploy.py",
-              "src/starsboxpvp/live_deploy_assets.py",
-              "src/starsboxpvp/live_deploy_core.py",
-              "src/starsboxpvp/live_deploy_ops.py",
-              "tests/test_live_deploy.py",
-              "deployment/modrinth-pinned.json",
-              "deployment/assets/StarsBoxPvp_Winter_Bedrock.mcpack",
-              "deployment/assets/starsboxpvp_winter.json",
-              "docs/LIVE_DEPLOYMENT.md",
-          }
-          with ZipFile(bundle) as archive:
-              if archive.testzip() is not None:
-                  raise SystemExit("Live-deployment source bundle failed its CRC check")
-              infos = [item for item in archive.infolist() if not item.is_dir()]
-              names = {item.filename for item in infos}
-              if names != expected or len(infos) != len(expected):
-                  raise SystemExit("Live-deployment source bundle paths do not match the exact reviewed set")
-              for item in infos:
-                  relative = PurePosixPath(item.filename)
-                  mode = item.external_attr >> 16
-                  if relative.is_absolute() or ".." in relative.parts or stat.S_ISLNK(mode):
-                      raise SystemExit("Unsafe path or link in live-deployment source bundle")
-                  target = (root / Path(*relative.parts)).resolve()
-                  if root not in target.parents:
-                      raise SystemExit("Live-deployment source path escaped the workspace")
-                  target.parent.mkdir(parents=True, exist_ok=True)
-                  data = archive.read(item)
-                  if len(data) != item.file_size:
-                      raise SystemExit("Live-deployment source member size mismatch")
-                  target.write_bytes(data)
-          print("Exact nine-file live-deployment source bundle extracted and verified.")
-          PY
-
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
@@ -162,12 +119,12 @@ jobs:
           expected = {
               "operation": "deploy_live_update",
               "deployment_id": "starsboxpvp-live-20270102-v1",
-              "target_file_count": 13,
+              "target_file_count": 11,
               "confirm_non_destructive_scope": True,
           }
           if marker != expected:
               raise SystemExit("Deployment marker does not match the exact reviewed operation")
-          print("Exact 13-file deployment marker verified.")
+          print("Exact 11-file deployment marker verified.")
           PY
 
       - name: Load pinned SFTP host-key fingerprint
@@ -181,7 +138,7 @@ jobs:
           fi
           printf 'sha256=%s\n' "$FINGERPRINT" >> "$GITHUB_OUTPUT"
 
-      - name: Prepare all assets and encrypt the exact 13-file rollback before any write
+      - name: Prepare all assets and encrypt the exact 11-file rollback before any write
         if: github.event_name == 'push'
         env:
           MC_SFTP_HOST: ${{ vars.MC_SFTP_HOST }}
@@ -209,7 +166,7 @@ jobs:
           install -m 600 "$RUNNER_TEMP/starsbox-live-rollback.sbx" "$RUNNER_TEMP/starsbox-live-artifact/rollback.sbx"
           install -m 600 "$RUNNER_TEMP/starsbox-live/plan.json" "$RUNNER_TEMP/starsbox-live-artifact/plan.json"
 
-      - name: Upload encrypted 13-file rollback and immutable plan before any live write
+      - name: Upload encrypted 11-file rollback and immutable plan before any live write
         if: github.event_name == 'push'
         uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
         with:
@@ -219,7 +176,7 @@ jobs:
           retention-days: 30
           compression-level: 0
 
-      - name: Apply ten pinned JARs, merged AuthMe security and two Geyser resources
+      - name: Apply ten pinned JARs and merged AuthMe security
         if: github.event_name == 'push'
         env:
           MC_SFTP_HOST: ${{ vars.MC_SFTP_HOST }}
@@ -273,7 +230,7 @@ jobs:
           repository: ${{ github.repository }}
           run-id: ${{ inputs.backup_run_id }}
 
-      - name: Restore only those exact 13 target files after hash checks
+      - name: Restore only those exact 11 target files after hash checks
         if: github.event_name == 'workflow_dispatch'
         env:
           MC_SFTP_HOST: ${{ vars.MC_SFTP_HOST }}
