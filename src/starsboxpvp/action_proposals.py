@@ -54,6 +54,7 @@ class ActionProposal:
             "created_at": self.created_at,
             "expires_at": self.expires_at,
             "approval_digest": self.approval_digest,
+            "approval_id": "APR-" + self.approval_digest[:12].upper(),
             "approval_required": True,
             "executed": False,
             "execution_status": "not_executed",
