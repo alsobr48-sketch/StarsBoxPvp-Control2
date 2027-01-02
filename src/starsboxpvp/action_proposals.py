@@ -112,19 +112,19 @@ def build_action_proposal(
         command = f"say {message}"
         normalized = {"message": message}
     elif name == "set_difficulty":
-        if set(args) != {"value"} or args["value"] not in _ALLOWED_DIFFICULTIES:
+        if set(args) != {"value"} or not isinstance(args.get("value"), str) or args["value"] not in _ALLOWED_DIFFICULTIES:
             raise ProposalError("difficulty value must be peaceful, easy, normal, or hard")
         value = args["value"]
         command = f"difficulty {value}"
         normalized = {"value": value}
     elif name == "set_weather":
-        if set(args) != {"value"} or args["value"] not in _ALLOWED_WEATHER:
+        if set(args) != {"value"} or not isinstance(args.get("value"), str) or args["value"] not in _ALLOWED_WEATHER:
             raise ProposalError("weather value must be clear, rain, or thunder")
         value = args["value"]
         command = f"weather {value}"
         normalized = {"value": value}
     elif name == "set_time":
-        if set(args) != {"value"} or args["value"] not in _ALLOWED_TIMES:
+        if set(args) != {"value"} or not isinstance(args.get("value"), str) or args["value"] not in _ALLOWED_TIMES:
             raise ProposalError("time value must be day, noon, night, or midnight")
         value = args["value"]
         command = f"time set {value}"
@@ -134,7 +134,7 @@ def build_action_proposal(
             raise ProposalError("gamerule requires exactly rule and value")
         rule = args["rule"]
         value = args["value"]
-        if rule not in _ALLOWED_GAMERULES or not isinstance(value, bool):
+        if not isinstance(rule, str) or rule not in _ALLOWED_GAMERULES or not isinstance(value, bool):
             raise ProposalError("gamerule or boolean value is not on the approved catalog")
         command = f"gamerule {rule} {str(value).lower()}"
         normalized = {"rule": rule, "value": value}
@@ -193,7 +193,7 @@ def verify_proposal_approval(
     except (KeyError, TypeError, ValueError):
         return False
     current = _now_utc(now)
-    if created.tzinfo is None or expiry.tzinfo is None or current > expiry:
+    if (created.tzinfo is None or expiry.tzinfo is None or expiry <= created\n            or expiry - created > _APPROVAL_TTL or current > expiry):
         return False
     if created > current + timedelta(minutes=1):
         return False
