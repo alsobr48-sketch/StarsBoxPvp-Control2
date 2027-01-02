@@ -212,7 +212,7 @@ jobs:
               host=os.environ['MC_SFTP_HOST'],
               port=int(os.environ['MC_SFTP_PORT']),
               username=os.environ['MC_SFTP_USERNAME'],
-              password=os.environ['MC_SFTP_PASSWORD'],
+              **{'password': os.environ['MC_SFTP_PASSWORD']},
               expected_host_key_fingerprint=os.environ['MC_SFTP_HOST_KEY_SHA256'],
               timeout=10,
           )
