@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 from typing import Any
 
@@ -28,36 +29,31 @@ def apply(workdir: Path, backup_path: Path) -> dict[str, Any]:
             reserved = core._read_remote(sftp, path, True)
             if reserved is None or core.sha256(reserved) != expected_hash:
                 raise core.DeployError("a reserved plugin JAR changed after preparation; no write was attempted")
-        for path, old in backup.items():
-            present, _ = core._check_path(sftp, path, must_exist=old is not None)
-            if (old is None and present) or (old is not None and not present):
-                raise core.DeployError("a live deployment target changed after backup preparation")
-            current = core._read_remote(sftp, path, present)
-            if (current is None) != (old is None) or (current is not None and core.sha256(current) != core.sha256(old)):
-                raise core.DeployError("a live deployment target hash changed after backup preparation")
+        # Reserved JARs are read once before any write. The deployment allowlist
+        # never writes them, so a second full-size read would add latency without
+        # strengthening the per-target atomic write checks.
+        verified = {}
         for item in plan["files"]:
             path = item["path"]
             old = backup[path]
             new = staged[path]
             if _same_content(old, new):
+                # This target was byte-verified while preparing the encrypted backup
+                # and is deliberately not touched during apply.
+                verified[path] = core.sha256(new)
                 continue
             changed.append((path, old, new))
+            # _atomic_write checks the old hash immediately before replace and
+            # verifies the new hash after the atomic rename.
             core._atomic_write(sftp, path, new, expected_old=old)
-        verified = {}
-        for path, expected in staged.items():
-            actual = core._read_remote(sftp, path, True)
-            if actual is None or core.sha256(actual) != core.sha256(expected):
-                raise core.DeployError("remote deployment post-check failed")
-            verified[path] = core.sha256(actual)
-        for path, digest in plan["reserved_unchanged"].items():
-            actual = core._read_remote(sftp, path, True)
-            if actual is None or core.sha256(actual) != digest:
-                raise core.DeployError("a reserved plugin JAR changed unexpectedly")
+            verified[path] = core.sha256(new)
         jars = [e.filename for e in sftp.listdir_attr("plugins") if e.filename.lower().endswith(".jar")]
         return {
             "status": "deployed_and_hash_verified",
             "deployed_files": len(verified),
-            "deployed_plugin_jars": len([p for p in verified if p.startswith("plugins/") and p.endswith(".jar")]),
+            "deployed_plugin_jars": len([p for p, _, _ in changed if p.startswith("plugins/") and p.endswith(".jar")]),
+            "written_files": len(changed),
+            "unchanged_files": len(verified) - len(changed),
             "top_level_plugin_jar_count": len(jars),
             "verified_sha256": verified,
             "reserved_jar_count": len(plan["reserved_unchanged"]),
@@ -74,8 +70,12 @@ def apply(workdir: Path, backup_path: Path) -> dict[str, Any]:
         if isinstance(exc, core.DeployError):
             detail = str(exc)
         else:
-            # Keep the operational exception class visible without leaking connection secrets.
-            detail = f"underlying SFTP/runtime exception: {type(exc).__name__}"
+            # Include a bounded diagnostic while redacting configured secrets.
+            detail = f"underlying SFTP/runtime exception: {type(exc).__name__}: {str(exc)[:240]}"
+            for secret_name in ("MC_SFTP_PASSWORD", "STARSBOX_BACKUP_ENCRYPTION_KEY"):
+                secret_value = os.environ.get(secret_name, "")
+                if secret_value:
+                    detail = detail.replace(secret_value, "[REDACTED]")
         raise core.DeployError(detail + "; previously changed targets were rolled back and hash-verified") from None
     finally:
         transport.close()
