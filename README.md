@@ -20,17 +20,17 @@
 | تصنيف فشل الاتصال (DNS/رفض/مهلة/إعداد) + زمن استجابة + سجل محدود + كبت تنبيهات | ✅ |
 | تشخيص سجلات Minecraft مصنّفة (Java/Paper/Plugins/Geyser/Permissions/Config/Connection/Memory) | ✅ على ملفات يزوّدها المشغّل |
 | Gemini Planner المحلي الاستشاري | ✅ منفصل عن الوكيل الحي؛ يرسل نتائج سجل محلي فقط |
-| Gemini Function Calling عبر GitHub Actions | ✅ قراءة حية + اقتراحات RCON وSFTP config typed؛ التنفيذ اليدوي لـRCON مستقل، وSFTP ما زال proposal-only |
-| SFTP آمن: قارئ + اقتراح تعديل YAML واحد ببصمات ومراجعة + سياسة مسارات + تثبيت بصمة مضيف + Paramiko | ✅ قراءة حية واقتراحات config؛ الكتابة الفعلية مقفلة |
+| Gemini Function Calling عبر GitHub Actions | ✅ قراءة حية + اقتراحات RCON وSFTP config typed؛ Gemini يقترح فقط، والتطبيق اليدوي لـSFTP مستقل |
+| SFTP آمن: قارئ + اقتراح YAML + تطبيق ملف واحد يدويًا + Artifact تراجع مشفّر + استعادة مشروطة بالبصمات | ✅ المسار اليدوي منفصل، دون كتابة عامة أو تلقائية |
 | RCON | ✅ قراءة عامة بأربعة أوامر؛ منفذ typed منفصل لأوامر إدارية محددة بعد موافقة يدوية |
 | تقرير موحد RCON + SFTP: صحة Paper والسجل وإصدارات الإضافات | ✅ أداة `server.full_diagnostics` نجحت حيًا وعبر اختبارات CI |
 | نسخ احتياطي: محلي SHA-256 + نسخة Plugins مشفّرة AES-256-GCM + استعادة staging | ✅ نسخة إنتاجية تحققت + أداة استعادة محلية آمنة قيد CI |
 | جرد إضافات: إصدارات/اعتماديات/تعارضات/توافق Paper+Java/هاشات | ✅ محليًا (لا تنزيل أي إضافة) |
 | إدارة إعدادات YAML/JSON/Properties: تحقق/مقارنة/Dry Run/Stage/Rollback | ✅ محليًا (لا تعديل إنتاجي) |
-| بوابة صلاحيات READ ▸ STAGE ▸ APPLY — الافتراضي READ؛ RCON APPLY محصور في Workflow يدوي typed وSFTP يقتصر على proposal-only | ✅ |
+| بوابة صلاحيات READ ▸ STAGE ▸ APPLY — الافتراضي READ؛ RCON وSFTP APPLY محصوران في Workflows يدوية typed ومؤكدة | ✅ |
 | CI عند Push/PR: اختبارات + YAML + مسح أسرار | ✅ |
 
-حدود التحكم الحالية: Gemini لا ينفّذ الأوامر؛ يقدّم اقتراحًا typed فقط. يمكن للمالك تشغيل Workflow منفصل يدويًا لتنفيذ إجراء واحد من القائمة بعد إدخال الاقتراح وبصمته ورمز الموافقة وتحديد `confirm_apply=true`. لا يوجد shell أو RCON حر. SFTP يقدم اقتراح تعديل YAML فقط؛ الكتابة الفعلية ما زالت مقفلة. لا إعادة تشغيل أو `/reload` أو PlugMan.
+حدود التحكم الحالية: Gemini لا يطبّق تغييرات؛ يقدم اقتراح YAML typed فقط. يستطيع المالك تشغيل Workflow مستقل لتطبيق ملف إعداد YAML واحد بعد إدخال الاقتراح وبصمته ورمز الموافقة وتحديد `confirm_apply=true`. قبل الكتابة يُرفع Artifact مشفّر للملف الأصلي لمدة 7 أيام، وتوجد استعادة يدوية منفصلة مشروطة بمطابقة بصمة الملف الحالية مع النسخة المطبقة. لا يوجد shell أو RCON حر أو كتابة SFTP عامة. لا إعادة تشغيل أو `/reload` أو PlugMan.
 
 ---
 
@@ -45,13 +45,16 @@ StarsBoxPvp/
 │   ├── monitor-scheduled.yml           ← مجدول كل 5 دقائق (معطّل افتراضيًا)
 │   ├── encrypted-plugin-backup.yml     ← نسخة Plugins مشفّرة AES-256-GCM (يدوي)
 │   ├── approved-rcon-action.yml        ← تنفيذ RCON typed بموافقة يدوية منفصلة
+│   ├── approved-sftp-config-action.yml  ← تطبيق/استعادة ملف YAML واحد بعد موافقة ونسخة مشفرة
 │   └── ci.yml                          ← جودة: اختبارات + YAML + مسح أسرار (Push/PR)
 ├── src/starsboxpvp/
 │   ├── connectivity.py                 ← فحص TCP مصنّف + سجل محدود + كبت تنبيهات
 │   ├── monitor.py                      ← CLI المراقبة (يدوي/مجدول ببوابتين)
 │   ├── diagnostics.py                  ← تصنيف سجلات إلى تقارير منظمة
 │   ├── ai_agent.py                     ← تخطيط Gemini استشاري لسجلات محلية
-│   ├── config_edit_proposals.py       ← اقتراح تعديل YAML scalar ببصمات ومراجعة فقط
+│   ├── config_edit_proposals.py       ← اقتراح وإعادة بناء YAML scalar ببصمات ومراجعة
+│   ├── config_edit_executor.py         ← تطبيق/تراجع ملف واحد مع نسخة AES-256-GCM
+│   ├── config_edit_action.py           ← CLI منفصل لمدخل Workflow اليدوي
 │   ├── action_proposals.py             ← اقتراح أوامر إدارية محددة ببصمة موافقة
 │   ├── approved_rcon_executor.py       ← إعادة التحقق ثم تنفيذ اقتراح RCON واحد
 │   ├── approved_rcon_action.py         ← مدخل Workflow يدوي يقرأ event inputs
@@ -113,7 +116,7 @@ StarsBoxPvp/
 | `MC_RCON_PASSWORD` | مصادقة RCON لأدوات القراءة المسموحة |
 | `GEMINI_API_KEY` | Gemini Function Calling والتشخيص الحي |
 | `MC_SFTP_PASSWORD` | قراءة السجل وجرد ملفات الإضافات والتقرير الموحّد |
-| `STARSBOX_BACKUP_ENCRYPTION_KEY` | مفتاح Base64 بطول 32 بايت لتشفير نسخة ملفات Plugins الثابتة فقط (AES-256-GCM) |
+| `STARSBOX_BACKUP_ENCRYPTION_KEY` | مفتاح Base64 بطول 32 بايت لنسخ Plugins وArtifact تراجع ملف الإعداد الواحد (AES-256-GCM) |
 
 لا تضع أي قيمة سرية في README أو ملفات المشروع. لا تحتاج إلى تغيير الأسرار التي تعمل حاليًا.
 
@@ -188,7 +191,7 @@ PYTHONPATH=src python3 -m starsboxpvp.config_manager diff old.yml new.yml
 ## الأمان باختصار
 
 - لا أسرار داخل المستودع؛ قيم الاتصال غير السرية في Variables، ومفاتيح/كلمات المرور المستخدمة حاليًا في GitHub Secrets فقط.
-- أقل صلاحيات GitHub (`contents: read`)، ومهلات لكل Job، ومنع تداخل، ولا Artifacts تحمل أسرارًا.
+- أقل صلاحيات GitHub؛ Workflows النسخ/التراجع تستخدم `actions: read` لتنزيل Artifact فقط، ومهلات ومنع تداخل، ولا Artifacts بنصوص إعدادات مكشوفة؛ نسخة الإعداد مفاتيحها محمية بتشفير AES-256-GCM.
 - بوابة READ/STAGE/APPLY: الافتراضي READ، وAPPLY لا يُفتح بمتغير بيئة ولا بملف مستودع إطلاقًا.
 - قائمة سماح مسارات تمنع Traversal والمطلق؛ وبصمة مضيف SSH مثبتة ضد MITM؛
   وRCON بأربعة أوامر قراءة فقط؛ ونسخ SHA-256 لا تستبدل أي نسخة؛ وإعدادات بـ Dry Run إجباري.
@@ -219,6 +222,6 @@ PYTHONPATH=src python3 -m starsboxpvp.config_manager diff old.yml new.yml
 2. انسخ كائن `proposals[0]` كاملًا ومعه `approval_digest` و`approval_id`.
 3. افتح [Workflow التنفيذ اليدوي لـRCON](https://github.com/alsobr48-sketch/StarsBoxPvp-Control2/actions/workflows/approved-rcon-action.yml)، أدخل البيانات كما هي وراجع الأمر، ثم اختر `confirm_apply=true` فقط لتنفيذه.
 
-المنفذ يرفض الاقتراح المعدّل أو المنتهي، ولا يقبل إلا أمرًا يعاد بناؤه من القائمة typed. لا يطبع نص استجابة RCON الخام؛ شغّل فحص قراءة منفصلًا بعد التنفيذ للتحقق من النتيجة. لا توجد كتابة SFTP.
+منفذ RCON يرفض الاقتراح المعدّل أو المنتهي، ولا يقبل إلا أمرًا يعاد بناؤه من القائمة typed. أما SFTP فله Workflow منفصل لملف إعداد YAML واحد: يُنشئ النسخة المشفّرة ويرفعها أولًا، ثم يتحقق من الاقتراح والملف الحي قبل الاستبدال الذري وبعده. الاستعادة اليدوية لا تستبدل أي تعديل أحدث غير مطابق للبصمة.
 
 راجع [دليل إدارة StarsAgent](docs/AGENT_MANAGEMENT.md) و[خارطة الطريق](docs/ROADMAP.md).
