@@ -11,6 +11,10 @@ on:
         description: "Paste the exact 64-character approval_digest from that proposal."
         required: true
         type: string
+      reviewed_command:
+        description: "Re-enter the exact command_preview shown by StarsAgent."
+        required: true
+        type: string
       approval_id:
         description: "Type the exact APR-... manual approval ID shown by StarsAgent."
         required: true
