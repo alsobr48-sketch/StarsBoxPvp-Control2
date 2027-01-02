@@ -1,0 +1,256 @@
+name: "StarsBoxPvp — approved live plugin deployment"
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/trigger-live-deploy.json"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "Only the targeted rollback operation is available here."
+        required: true
+        type: choice
+        options: [rollback]
+      backup_run_id:
+        description: "GitHub Actions run ID that uploaded the encrypted live-deployment rollback artifact."
+        required: true
+        type: string
+      confirm_rollback:
+        description: "Explicitly confirm restoration of only the deployment's 11 allowlisted files."
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: starsboxpvp-live-plugin-deployment
+  cancel-in-progress: false
+
+jobs:
+  deploy_or_rollback:
+    name: Deploy or restore only the approved plugin files
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      PYTHONPATH: src
+    steps:
+      - name: Require the default branch
+        env:
+          SELECTED_REF: ${{ github.ref }}
+        run: |
+          set -euo pipefail
+          if [[ "$SELECTED_REF" != "refs/heads/main" ]]; then
+            echo "Live deployment is restricted to the main branch." >&2
+            exit 1
+          fi
+
+      - name: Download repository files through GitHub API
+        env:
+          GH_TOKEN: "${{ github.token }}"
+          SOURCE_REF: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import base64, json, os
+          from pathlib import Path, PurePosixPath
+          from urllib.parse import quote
+          from urllib.request import Request, urlopen
+
+          repo = os.environ["GITHUB_REPOSITORY"]
+          ref = os.environ["SOURCE_REF"]
+          credential = os.environ["GH_TOKEN"]
+          api = f"https://api.github.com/repos/{repo}"
+
+          def get(path):
+              request = Request(api + path, headers={
+                  "Accept": "application/vnd.github+json",
+                  "Authorization": f"Bearer {credential}",
+                  "X-GitHub-Api-Version": "2022-11-28",
+              })
+              with urlopen(request, timeout=30) as response:
+                  return json.load(response)
+
+          ref_data = get("/git/ref/heads/" + quote(ref, safe="/"))
+          commit = get("/git/commits/" + ref_data["object"]["sha"])
+          tree = get("/git/trees/" + commit["tree"]["sha"] + "?recursive=1")
+          if tree.get("truncated"):
+              raise SystemExit("Refusing a truncated repository tree")
+          root = Path(os.environ["GITHUB_WORKSPACE"]).resolve()
+          for item in tree["tree"]:
+              if item["type"] != "blob":
+                  continue
+              relative = PurePosixPath(item["path"])
+              if relative.is_absolute() or ".." in relative.parts:
+                  raise SystemExit("Unsafe repository path")
+              destination = (root / Path(*relative.parts)).resolve()
+              if root not in destination.parents:
+                  raise SystemExit("Repository path escapes workspace")
+              blob = get("/git/blobs/" + item["sha"])
+              destination.parent.mkdir(parents=True, exist_ok=True)
+              destination.write_bytes(base64.b64decode(blob["content"]))
+              if item.get("mode") == "100755":
+                  destination.chmod(0o755)
+          print("Repository files loaded.")
+          PY
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Install pinned deployment dependencies
+        run: |
+          set -euo pipefail
+          python -m pip install -r requirements-dev.txt
+          python -m pip check
+
+      - name: Validate the one-time deployment marker
+        if: github.event_name == 'push'
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          marker = json.loads(Path(".github/trigger-live-deploy.json").read_text(encoding="utf-8"))
+          expected = {
+              "operation": "deploy_live_update",
+              "deployment_id": "starsboxpvp-live-20270102-v1",
+              "target_file_count": 11,
+              "confirm_non_destructive_scope": True,
+          }
+          if marker != expected:
+              raise SystemExit("Deployment marker does not match the exact reviewed operation")
+          print("Exact 11-file deployment marker verified.")
+          PY
+
+      - name: Load pinned SFTP host-key fingerprint
+        id: sftp_host_key_pin
+        run: |
+          set -euo pipefail
+          FINGERPRINT="$(tr -d '\r\n' < config/sftp_host_key_sha256.txt)"
+          if [[ ! "$FINGERPRINT" =~ ^SHA256:[A-Za-z0-9+/]{43}$ ]]; then
+            echo "Pinned SFTP host-key fingerprint is missing or invalid." >&2
+            exit 1
+          fi
+          printf 'sha256=%s\n' "$FINGERPRINT" >> "$GITHUB_OUTPUT"
+
+      - name: Prepare all assets and encrypt the exact 11-file rollback before any write
+        if: github.event_name == 'push'
+        env:
+          MC_SFTP_HOST: ${{ vars.MC_SFTP_HOST }}
+          MC_SFTP_PORT: ${{ vars.MC_SFTP_PORT }}
+          MC_SFTP_USERNAME: ${{ vars.MC_SFTP_USERNAME }}
+          MC_SFTP_HOST_KEY_SHA256: ${{ steps.sftp_host_key_pin.outputs.sha256 }}
+          MC_SFTP_PASSWORD: ${{ secrets.MC_SFTP_PASSWORD }}
+          STARSBOX_BACKUP_ENCRYPTION_KEY: ${{ secrets.STARSBOX_BACKUP_ENCRYPTION_KEY }}
+        run: |
+          set -euo pipefail
+          : "\${MC_SFTP_HOST:?MC_SFTP_HOST variable is required}"
+          : "\${MC_SFTP_PORT:?MC_SFTP_PORT variable is required}"
+          : "\${MC_SFTP_USERNAME:?MC_SFTP_USERNAME variable is required}"
+          : "\${MC_SFTP_PASSWORD:?MC_SFTP_PASSWORD secret is required}"
+          : "\${STARSBOX_BACKUP_ENCRYPTION_KEY:?STARSBOX_BACKUP_ENCRYPTION_KEY secret is required}"
+          python -m starsboxpvp.live_deploy prepare \
+            --workdir "$RUNNER_TEMP/starsbox-live" \
+            --backup "$RUNNER_TEMP/starsbox-live-rollback.sbx"
+
+      - name: Stage the exact rollback artifact files under one stable directory
+        if: github.event_name == 'push'
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/starsbox-live-artifact"
+          install -m 600 "$RUNNER_TEMP/starsbox-live-rollback.sbx" "$RUNNER_TEMP/starsbox-live-artifact/rollback.sbx"
+          install -m 600 "$RUNNER_TEMP/starsbox-live/plan.json" "$RUNNER_TEMP/starsbox-live-artifact/plan.json"
+
+      - name: Upload encrypted 11-file rollback and immutable plan before any live write
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
+        with:
+          name: starsboxpvp-live-deploy-rollback
+          path: ${{ runner.temp }}/starsbox-live-artifact/
+          if-no-files-found: error
+          retention-days: 30
+          compression-level: 0
+
+      - name: Apply ten pinned JARs and merged AuthMe security
+        if: github.event_name == 'push'
+        env:
+          MC_SFTP_HOST: ${{ vars.MC_SFTP_HOST }}
+          MC_SFTP_PORT: ${{ vars.MC_SFTP_PORT }}
+          MC_SFTP_USERNAME: ${{ vars.MC_SFTP_USERNAME }}
+          MC_SFTP_HOST_KEY_SHA256: ${{ steps.sftp_host_key_pin.outputs.sha256 }}
+          MC_SFTP_PASSWORD: ${{ secrets.MC_SFTP_PASSWORD }}
+          STARSBOX_BACKUP_ENCRYPTION_KEY: ${{ secrets.STARSBOX_BACKUP_ENCRYPTION_KEY }}
+        run: |
+          set -euo pipefail
+          python -m starsboxpvp.live_deploy apply \
+            --workdir "$RUNNER_TEMP/starsbox-live" \
+            --backup "$RUNNER_TEMP/starsbox-live-rollback.sbx"
+          python - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import json
+          from pathlib import Path
+          result = json.loads(Path("${{ runner.temp }}/starsbox-live/result.json").read_text(encoding="utf-8"))
+          print("## Live file deployment verified")
+          print(f"- Files verified: {result['deployed_files']}")
+          print(f"- Plugin JARs replaced: {result['deployed_plugin_jars']}")
+          print(f"- Reserved JARs rechecked unchanged: {result['reserved_jar_count']}")
+          print(f"- Rollback artifact SHA-256: {result['rollback_artifact_sha256']}")
+          print("- Restart required: yes (not issued by RCON)")
+          print("- Worlds, databases, player data, logs and server.properties touched: no")
+          PY
+
+      - name: Validate rollback input and run ID
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          SELECTED_MODE: ${{ inputs.mode }}
+          BACKUP_RUN_ID: ${{ inputs.backup_run_id }}
+          CONFIRM_ROLLBACK: ${{ inputs.confirm_rollback }}
+        run: |
+          set -euo pipefail
+          if [[ "$SELECTED_MODE" != "rollback" || "$CONFIRM_ROLLBACK" != "true" ]]; then
+            echo "No rollback was performed; explicit rollback confirmation is required." >&2
+            exit 2
+          fi
+          if [[ ! "$BACKUP_RUN_ID" =~ ^[0-9]{1,20}$ ]]; then
+            echo "A numeric deployment workflow run ID is required." >&2
+            exit 2
+          fi
+
+      - name: Download the exact deployment's encrypted rollback artifact
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: starsboxpvp-live-deploy-rollback
+          path: ${{ runner.temp }}/starsbox-live-rollback
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
+          run-id: ${{ inputs.backup_run_id }}
+
+      - name: Restore only those exact 11 target files after hash checks
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          MC_SFTP_HOST: ${{ vars.MC_SFTP_HOST }}
+          MC_SFTP_PORT: ${{ vars.MC_SFTP_PORT }}
+          MC_SFTP_USERNAME: ${{ vars.MC_SFTP_USERNAME }}
+          MC_SFTP_HOST_KEY_SHA256: ${{ steps.sftp_host_key_pin.outputs.sha256 }}
+          MC_SFTP_PASSWORD: ${{ secrets.MC_SFTP_PASSWORD }}
+          STARSBOX_BACKUP_ENCRYPTION_KEY: ${{ secrets.STARSBOX_BACKUP_ENCRYPTION_KEY }}
+        run: |
+          set -euo pipefail
+          python -m starsboxpvp.live_deploy rollback \
+            --workdir "$RUNNER_TEMP/starsbox-live-rollback" \
+            --backup "$RUNNER_TEMP/starsbox-live-rollback/rollback.sbx" \
+            --confirm-rollback
+          python - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import json
+          from pathlib import Path
+          result = json.loads(Path("${{ runner.temp }}/starsbox-live-rollback/result.json").read_text(encoding="utf-8"))
+          print("## Targeted deployment rollback verified")
+          print(f"- Restored files: {result['restored_files']}")
+          print(f"- Already-original files: {result['already_original_files']}")
+          print("- Worlds and databases touched: no")
+          PY
