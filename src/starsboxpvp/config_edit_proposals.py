@@ -20,7 +20,7 @@ from typing import Any
 import yaml
 
 from .path_policy import PathPolicyError, validate_relative_path
-from .redaction import is_sensitive_key, redact_text
+from .redaction import is_sensitive_key, redact_text, safe_preview
 
 _MAX_CONFIG_BYTES = 64 * 1024
 _MAX_DIFF_CHARS = 8_000
@@ -225,7 +225,7 @@ def _load_yaml(data: bytes) -> tuple[str, dict[str, Any]]:
 
 
 def _build_new_yaml(original: dict[str, Any], key_parts: tuple[str, ...],
-                    new_value: Any) -> bytes:
+                    new_value: Any) -> tuple[bytes, Any]:
     current: Any = original
     for component in key_parts[:-1]:
         if not isinstance(current, dict) or component not in current:
@@ -251,25 +251,28 @@ def _build_new_yaml(original: dict[str, Any], key_parts: tuple[str, ...],
         raise ConfigEditProposalError("updated configuration could not be serialized safely") from None
     if not rendered or len(rendered) > _MAX_CONFIG_BYTES:
         raise ConfigEditProposalError("updated configuration exceeds the 64 KiB limit")
-    return rendered
+    return rendered, old_value
 
 
-def _diff_preview(original_text: str, new_bytes: bytes, path: str) -> str:
-    new_text = new_bytes.decode("utf-8")
-    lines = list(difflib.unified_diff(
-        original_text.splitlines(),
-        new_text.splitlines(),
-        fromfile=f"before/{PurePosixPath(path).name}",
-        tofile=f"after/{PurePosixPath(path).name}",
-        n=0,
-        lineterm="",
-    ))
-    safe_lines = [redact_text(line) for line in lines[:_MAX_DIFF_LINES]]
-    preview = "\n".join(safe_lines)
-    if len(lines) > _MAX_DIFF_LINES:
-        preview += "\n[diff truncated: line limit]"
+def _safe_scalar_preview(value: Any) -> str:
+    if isinstance(value, str):
+        return safe_preview(value, max_length=120)
+    if type(value) is bool:
+        return "true" if value else "false"
+    return str(value)
+
+
+def _diff_preview(key_path: str, old_value: Any, new_value: Any) -> str:
+    # Never include a full-file diff: unrelated YAML comments or settings may
+    # contain credentials. Expose only the selected scalar and redact strings.
+    preview = "\n".join([
+        f"setting: {key_path}",
+        f"- current: {_safe_scalar_preview(old_value)}",
+        f"+ proposed: {_safe_scalar_preview(new_value)}",
+        "[only the selected scalar is shown; all other file content is withheld]",
+    ])
     if len(preview) > _MAX_DIFF_CHARS:
-        preview = preview[:_MAX_DIFF_CHARS - 32] + "\n[diff truncated: character limit]"
+        return preview[:_MAX_DIFF_CHARS - 32] + "\n[preview truncated]"
     return preview
 
 
@@ -285,8 +288,8 @@ def build_config_edit_proposal(
     normalized_path = _validate_edit_path(path)
     key_parts = _validate_key_path(key_path)
     original_text, parsed = _load_yaml(original_content)
-    new_content = _build_new_yaml(parsed, key_parts, value)
-    diff_preview = _diff_preview(original_text, new_content, normalized_path)
+    new_content, old_value = _build_new_yaml(parsed, key_parts, value)
+    diff_preview = _diff_preview(".".join(key_parts), old_value, value)
     created = _now_utc(now)
     expires = created + _PROPOSAL_TTL
 
