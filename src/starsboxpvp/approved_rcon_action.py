@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import stat
 import sys
 from typing import Any, Callable
 
@@ -48,6 +49,46 @@ def _load_proposal(raw: str) -> dict[str, Any]:
     return value
 
 
+def _load_workflow_event_inputs(event_path: str) -> dict[str, str]:
+    """Read workflow_dispatch inputs without echoing them through step env logs."""
+    if not event_path:
+        raise ApprovedActionConfigError("GitHub Actions event file is missing")
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+    try:
+        descriptor = os.open(event_path, flags)
+    except OSError:
+        raise ApprovedActionConfigError("GitHub Actions event file could not be opened") from None
+    try:
+        with os.fdopen(descriptor, "rb") as handle:
+            metadata = os.fstat(handle.fileno())
+            if not stat.S_ISREG(metadata.st_mode) or metadata.st_size > 128 * 1024:
+                raise ApprovedActionConfigError("GitHub Actions event file is invalid")
+            raw = handle.read(128 * 1024 + 1)
+    except ApprovedActionConfigError:
+        raise
+    except OSError:
+        raise ApprovedActionConfigError("GitHub Actions event file could not be read") from None
+    if len(raw) > 128 * 1024:
+        raise ApprovedActionConfigError("GitHub Actions event file exceeds the size limit")
+    try:
+        event = json.loads(raw)
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        raise ApprovedActionConfigError("GitHub Actions event payload is invalid") from None
+    inputs = event.get("inputs") if isinstance(event, dict) else None
+    if not isinstance(inputs, dict):
+        raise ApprovedActionConfigError("workflow_dispatch inputs are missing")
+    mapping = {
+        "STARSBOX_PROPOSAL_JSON": "proposal_json",
+        "STARSBOX_TYPED_APPROVAL_DIGEST": "approval_digest",
+        "STARSBOX_MANUAL_APPROVAL_ID": "approval_id",
+        "STARSBOX_CONFIRM_APPLY": "confirm_apply",
+    }
+    return {
+        target: str(inputs.get(source_name, ""))
+        for target, source_name in mapping.items()
+    }
+
+
 def run_from_env(
     env: dict[str, str] | None = None,
     *,
@@ -55,7 +96,11 @@ def run_from_env(
     now=None,
 ) -> dict[str, Any]:
     """Validate manual inputs before constructing or connecting an RCON client."""
-    source = os.environ if env is None else env
+    if env is None:
+        source = dict(os.environ)
+        source.update(_load_workflow_event_inputs(source.get("GITHUB_EVENT_PATH", "")))
+    else:
+        source = env
     if str(source.get("STARSBOX_CONFIRM_APPLY", "")).strip().lower() != "true":
         return {
             "ok": True,
