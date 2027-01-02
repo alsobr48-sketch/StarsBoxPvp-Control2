@@ -180,7 +180,8 @@ class GeminiReadOnlyAgentTests(unittest.TestCase):
         self.assertEqual(result["executed_actions"], [])
         self.assertTrue(result["requires_manual_approval"])
         self.assertIn("لم أكتب أي ملف", result["answer"])
-        self.assertIn("diff", result["answer"])
+        self.assertIn("المعاينة", result["answer"])
+        self.assertIn("- enabled: true", result["answer"])
         self.assertIn("APR-" + ("B" * 12), result["answer"])
         self.assertEqual(agent._opener.call_count, 1)
 
