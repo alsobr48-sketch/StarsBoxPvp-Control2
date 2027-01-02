@@ -1,1 +1,2 @@
-FULL_SERVER_DIAGNOSTICS_DIRECT
+GEMINI_ASK
+أريد جرد ملفات الإضافات الفعلية في سيرفر Minecraft بهدف إكماله ليصبح BoxPvP. مهم: لا تقرأ أي logs ولا logs/latest.log ولا تستخدم server.latest_log_diagnostics ولا server.full_diagnostics ولا RCON. استخدم SFTP فقط وبوضع القراءة. ابدأ باستدعاء server.plugin_files لإرجاع أسماء ملفات JAR الموجودة في مجلد plugins وأحجامها. لا تعرض أسرارًا ولا محتويات ملفات حتى الآن. أعد لي قائمة الإضافات المثبتة وأسماء ملفات JAR ومساراتها التي يمكن استنتاجها بأمان، واذكر أن هذه مرحلة جرد فقط ولم يتم تعديل أي ملف.
