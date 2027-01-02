@@ -160,6 +160,7 @@ class WorkflowContractTests(unittest.TestCase):
         self.assertIn("steps.sftp_host_key_pin.outputs.sha256", direct)
         self.assertIn("server.read_file", direct)
         self.assertNotIn("latest.log", direct)
+        self.assertIn("if ! python -m starsboxpvp.readonly_server", direct)
         self.assertNotIn("GEMINI_API_KEY", direct)
         self.assertNotIn("secrets.MC_RCON_PASSWORD", direct)
         self.assertEqual(
