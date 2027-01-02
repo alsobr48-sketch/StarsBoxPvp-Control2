@@ -81,6 +81,18 @@ PYTHONPATH=src python3 -m starsboxpvp.backup_manager \
 
 يتوفر Workflow منفصل: [StarsBoxPvp — Encrypted static plugin backup](https://github.com/alsobr48-sketch/StarsBoxPvp-Control2/actions/workflows/encrypted-plugin-backup.yml). لا يعمل تلقائيًا؛ يحتاج تأكيدًا يدويًا في خانة `confirm_plugin_backup`.
 
+
+### سجل آخر تنفيذ إنتاجي — 2 يناير 2027
+
+- تشغيل GitHub Actions رقم **2** نجح بالكامل: [run #53283297541](https://github.com/alsobr48-sketch/StarsBoxPvp-Control2/actions/runs/53283297541).
+- اجتازت الخطوات: تأكيد النطاق، قراءة بصمة SFTP المثبتة، الاتصال والقراءة عبر SFTP، إنشاء الحزمة، فك تشفيرها والتحقق من ZIP والمانيفست وSHA-256 لكل ملف في الذاكرة، ثم رفع الـArtifact.
+- عدد الملفات المختارة: **113**؛ مجموع أحجامها قبل الضغط والتشفير: **97,310,172 بايت**.
+- الحاوية المشفّرة `StarsBoxPvp-plugins.sbx`: **84,805,518 بايت**؛ SHA-256: `17d2c62b30b7ad68b87a78da58cb71ef1f237b8981262bdbb8da1e4ad9cb0ab7`.
+- Artifact: `starsboxpvp-encrypted-plugin-backup`، حجمه **84,805,678 بايت**، وينتهي الاحتفاظ به في **1 فبراير 2027**. تم تنزيل أرشيف Artifact والتحقق من CRC، والتأكد من أنه يحتوي الحاوية المشفّرة وحدها، ومطابقة بصمة SHA-256 للحاوية مع سجل التشغيل.
+- لم تُكتب أي ملفات على سيرفر MCServerHost، ولم يُنفذ restart أو تعديل إضافات. لم تُختبر استعادة إنتاجية؛ يلزم اختبار فك الحزمة والاستعادة ضمن إجراء مستقل قبل اعتبارها خطة تعافٍ مختبرة.
+
+هذه النسخة تحمي ملفات JAR والإعدادات الثابتة التي شملتها سياسة الاختيار فقط؛ ولا تشمل العالم أو قواعد البيانات أو بيانات اللاعبين أو السجلات.
+
 ### نطاق النسخة
 
 - يتصل عبر SFTP ببصمة SSH المثبتة، ويقرأ المجلد `plugins/` فقط.
